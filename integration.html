@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mobile WMS | 系統對接與 Webhook</title>
+  <link rel="stylesheet" href="./styles/globals.css">
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  
+  <style>
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .mapping-container {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .mapping-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: rgba(0, 0, 0, 0.2);
+      padding: 12px;
+      border-radius: var(--border-radius-sm);
+      border: 1px solid var(--border-color);
+    }
+
+    .mapping-box {
+      flex: 1;
+      padding: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .mapping-arrow {
+      color: var(--accent-primary);
+      font-size: 20px;
+    }
+
+    select.input-field {
+      appearance: none;
+      background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      background-size: 16px;
+    }
+
+    select.input-field option {
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+    }
+
+    .status-panel {
+      margin-top: 24px;
+      padding: 16px;
+      border-radius: var(--border-radius-sm);
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.2);
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .status-panel i {
+      color: var(--accent-success);
+      font-size: 24px;
+    }
+
+    .endpoint-badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 4px;
+      background: rgba(59, 130, 246, 0.2);
+      color: var(--accent-secondary);
+      font-family: monospace;
+      font-size: 12px;
+      margin-bottom: 12px;
+    }
+
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="logo">
+        <div class="logo-icon">
+          <i class="ph ph-scan"></i>
+        </div>
+        <div class="logo-text">PulseWMS</div>
+      </div>
+      
+      <nav class="nav-menu">
+        <a href="index.html" class="nav-item">
+          <i class="ph ph-squares-four"></i>
+          <span>儀表板 Dashboard</span>
+        </a>
+        <a href="#" class="nav-item text-muted" title="即將推出">
+          <i class="ph ph-package"></i>
+          <span>庫存管理 Inventory</span>
+        </a>
+        <a href="roles.html" class="nav-item">
+          <i class="ph ph-users-three"></i>
+          <span>權限與安全 Security</span>
+        </a>
+        <a href="integration.html" class="nav-item active">
+          <i class="ph ph-plugs-connected"></i>
+          <span>系統對接 Integrations</span>
+        </a>
+      </nav>
+
+      <div class="user-profile">
+        <div class="avatar">A</div>
+        <div class="user-info">
+          <span class="user-name">Admin</span>
+          <span class="user-role">系統管理員</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <header>
+        <h1 class="header-title">外部系統 API 對接</h1>
+        <div class="header-actions">
+          <button class="btn btn-primary" onclick="testConnection()">
+            <i class="ph ph-paper-plane-right"></i> 傳送測試數據
+          </button>
+        </div>
+      </header>
+
+      <div class="page-container">
+        
+        <div class="grid-2">
+          <!-- Webhook Settings -->
+          <div class="glass-card animate-slide-up">
+            <div class="card-header">
+              <h2 class="card-title">
+                <i class="ph ph-link text-primary"></i>
+                目標系統 Webhook 設定
+              </h2>
+            </div>
+            
+            <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 24px;">
+              當 App 離線掃描恢復連線後，會自動將緩衝資料以批次 JSON 格式 POST 到此網址。可對接 Google Sheets / ERP等。
+            </p>
+
+            <div class="form-group">
+              <label class="form-label">目標端點 (Endpoint URL)</label>
+              <input type="text" class="input-field" value="https://script.google.com/macros/s/AKfycb.../exec">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">請求方法 (HTTP Method)</label>
+              <select class="input-field">
+                <option value="POST" selected>POST</option>
+                <option value="PUT">PUT</option>
+                <option value="PATCH">PATCH</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">授權標頭 (Authorization Header)</label>
+              <input type="password" class="input-field" value="Bearer eyJhbGciOiJIUzI1NiIsInR5...">
+            </div>
+
+            <div class="status-panel" id="conn-status" style="display: none;">
+              <i class="ph ph-check-circle"></i>
+              <div>
+                <div style="font-weight: 500; color: var(--accent-success);">連線測試成功</div>
+                <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">收到 200 OK，目標伺服器已準備好接收資料。</div>
+              </div>
+            </div>
+            
+          </div>
+
+          <!-- Data Mapping -->
+          <div class="glass-card animate-slide-up delay-100">
+            <div class="card-header">
+              <h2 class="card-title">
+                <i class="ph ph-arrows-merge text-warning"></i>
+                無代碼欄位映射 (Data Mapping)
+              </h2>
+            </div>
+
+            <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 24px;">
+              定義 Mobile WMS 掃描出來的數據鍵值 (Keys)，如何對應到您的 ERP 系統所需欄位，免改寫程式碼！
+            </p>
+
+            <div class="mapping-container">
+              <!-- ROW 1 -->
+              <div class="mapping-row">
+                <div class="mapping-box">
+                  <span style="color: var(--text-muted);">本機欄位</span>
+                  <span style="color: white; font-weight: 600;">WMS.Barcode</span>
+                </div>
+                <i class="ph ph-arrow-right mapping-arrow"></i>
+                <div class="mapping-box" style="padding: 0; background: transparent;">
+                  <select class="input-field" style="border: none; background-color: rgba(255,255,255,0.05);">
+                    <option>Product_ID</option>
+                    <option selected>Part_No</option>
+                    <option>SKU</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- ROW 2 -->
+              <div class="mapping-row">
+                <div class="mapping-box">
+                  <span style="color: var(--text-muted);">本機欄位</span>
+                  <span style="color: white; font-weight: 600;">WMS.Qty</span>
+                </div>
+                <i class="ph ph-arrow-right mapping-arrow"></i>
+                <div class="mapping-box" style="padding: 0; background: transparent;">
+                  <select class="input-field" style="border: none; background-color: rgba(255,255,255,0.05);">
+                    <option selected>Quantity</option>
+                    <option>Amount</option>
+                    <option>Count</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- ROW 3 -->
+              <div class="mapping-row">
+                <div class="mapping-box">
+                  <span style="color: var(--text-muted);">本機欄位</span>
+                  <span style="color: white; font-weight: 600;">WMS.ScanTime</span>
+                </div>
+                <i class="ph ph-arrow-right mapping-arrow"></i>
+                <div class="mapping-box" style="padding: 0; background: transparent;">
+                  <select class="input-field" style="border: none; background-color: rgba(255,255,255,0.05);">
+                    <option>Timestamp</option>
+                    <option selected>Created_At</option>
+                    <option>Time</option>
+                  </select>
+                </div>
+              </div>
+
+            </div>
+
+            <button class="btn btn-outline" style="margin-top: 16px; width: 100%; justify-content: center;">
+              <i class="ph ph-plus"></i> 新增自訂映射規則
+            </button>
+
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <script>
+    function testConnection() {
+      const btn = document.querySelector('.header-actions .btn');
+      const icon = btn.querySelector('i');
+      
+      // Loading state
+      btn.style.opacity = '0.7';
+      icon.className = 'ph ph-spinner ph-spin';
+      btn.innerHTML = `<i class="ph ph-spinner ph-spin" style="animation: spin 1s linear infinite;"></i> 測試中...`;
+      
+      setTimeout(() => {
+        btn.style.opacity = '1';
+        btn.innerHTML = `<i class="ph ph-paper-plane-right"></i> 傳送測試數據`;
+        
+        const panel = document.getElementById('conn-status');
+        panel.style.display = 'flex';
+        panel.style.animation = 'slideUp 0.3s ease forwards';
+      }, 1500);
+    }
+  </script>
+</body>
+</html>

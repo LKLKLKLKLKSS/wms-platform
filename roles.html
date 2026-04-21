@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mobile WMS | 權限與安全</title>
+  <link rel="stylesheet" href="./styles/globals.css">
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  
+  <style>
+    .controls-bar {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+
+    .search-box {
+      position: relative;
+      width: 300px;
+    }
+
+    .search-box i {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+    }
+
+    .search-box input {
+      padding-left: 36px;
+    }
+
+    .table-container {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 16px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    th {
+      font-weight: 500;
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+
+    tbody tr {
+      transition: background var(--transition-fast);
+    }
+
+    tbody tr:hover {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .role-badge {
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .role-admin { background: rgba(239, 68, 68, 0.15); color: var(--accent-danger); }
+    .role-manager { background: rgba(59, 130, 246, 0.15); color: var(--accent-primary); }
+    .role-staff { background: rgba(255, 255, 255, 0.1); color: var(--text-primary); }
+
+    .device-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .status-bound { background: var(--accent-success); box-shadow: 0 0 8px var(--accent-success); }
+    .status-unbound { background: var(--text-muted); }
+
+    /* Toggle Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+    }
+
+    .switch input { 
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: rgba(255,255,255,0.1);
+      transition: .4s;
+      border-radius: 24px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: var(--text-muted);
+      transition: .4s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: rgba(16, 185, 129, 0.2);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(20px);
+      background-color: var(--accent-success);
+      box-shadow: 0 0 8px var(--accent-success);
+    }
+
+    .suspended-row {
+      opacity: 0.5;
+      background: rgba(239, 68, 68, 0.05) !important;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="logo">
+        <div class="logo-icon">
+          <i class="ph ph-scan"></i>
+        </div>
+        <div class="logo-text">PulseWMS</div>
+      </div>
+      
+      <nav class="nav-menu">
+        <a href="index.html" class="nav-item">
+          <i class="ph ph-squares-four"></i>
+          <span>儀表板 Dashboard</span>
+        </a>
+        <a href="#" class="nav-item text-muted" title="即將推出">
+          <i class="ph ph-package"></i>
+          <span>庫存管理 Inventory</span>
+        </a>
+        <a href="roles.html" class="nav-item active">
+          <i class="ph ph-users-three"></i>
+          <span>權限與安全 Security</span>
+        </a>
+        <a href="integration.html" class="nav-item">
+          <i class="ph ph-plugs-connected"></i>
+          <span>系統對接 Integrations</span>
+        </a>
+      </nav>
+
+      <div class="user-profile">
+        <div class="avatar">A</div>
+        <div class="user-info">
+          <span class="user-name">Admin</span>
+          <span class="user-role">系統管理員</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <header>
+        <h1 class="header-title">權限與安全控管</h1>
+        <div class="header-actions">
+          <div class="icon-btn">
+            <i class="ph ph-bell"></i>
+          </div>
+        </div>
+      </header>
+
+      <div class="page-container">
+        
+        <div class="controls-bar animate-slide-up">
+          <div class="search-box">
+            <i class="ph ph-magnifying-glass"></i>
+            <input type="text" class="input-field" placeholder="搜尋員工名稱、工號...">
+          </div>
+          <button class="btn btn-primary">
+            <i class="ph ph-plus"></i> 新增入庫人員
+          </button>
+        </div>
+
+        <div class="glass-card animate-slide-up delay-100">
+          <div class="card-header">
+            <h2 class="card-title">
+              <i class="ph ph-shield-check text-success"></i>
+              員工存取裝置清單
+            </h2>
+            <span style="font-size: 13px; color: var(--text-muted);">
+              <i class="ph ph-info"></i> 關閉「允許登入」將強制登出並立刻封鎖目標手機。
+            </span>
+          </div>
+
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>姓名 / 工號</th>
+                  <th>系統角色</th>
+                  <th>綁定裝置 (UUID)</th>
+                  <th>最後活動時間</th>
+                  <th>允許登入狀態</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="user-table-body">
+                <!-- Data will be loaded from API -->
+                <tr><td colspan="6" style="text-align: center; color: var(--text-muted);"><i class="ph ph-spinner ph-spin"></i> 載入資料庫中...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // 載入資料庫 API 數據
+    document.addEventListener('DOMContentLoaded', async () => {
+      try {
+        const response = await fetch('http://127.0.0.1:8000/api/users');
+        if (response.ok) {
+          const users = await response.json();
+          renderUsers(users);
+        }
+      } catch (e) {
+        console.error("API 連線失敗，請確認 FastAPI 伺服器是否啟動", e);
+        document.getElementById('user-table-body').innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--accent-danger);">無法連線到資料庫 API</td></tr>`;
+      }
+    });
+
+    function renderUsers(users) {
+      const tbody = document.getElementById('user-table-body');
+      tbody.innerHTML = '';
+      
+      users.forEach(user => {
+        const tr = document.createElement('tr');
+        if (!user.is_active) tr.className = 'suspended-row';
+        
+        let roleBadgeClass = 'role-staff';
+        let roleName = '揀貨員';
+        if (user.role === 'admin') { roleBadgeClass = 'role-admin'; roleName = '管理員'; }
+        if (user.role === 'manager') { roleBadgeClass = 'role-manager'; roleName = '區域主管'; }
+        
+        const boundClass = user.device_uuid.includes('撤銷') || user.device_uuid.includes('未綁定') ? 'status-unbound' : 'status-bound';
+        
+        tr.innerHTML = `
+          <td>
+            <div style="font-weight: 500; ${!user.is_active ? 'color: var(--text-muted);' : ''}">${user.name}</div>
+            <div style="font-size: 12px; color: var(--text-muted);">${user.id}</div>
+          </td>
+          <td><span class="role-badge ${roleBadgeClass}">${roleName}</span></td>
+          <td>
+            <div class="device-status" ${!user.is_active ? 'style="opacity: 0.5;"' : ''}>
+              <div class="status-dot ${boundClass}"></div>
+              <span>${user.device_uuid.includes('-') ? '已綁定裝置' : user.device_uuid}</span>
+            </div>
+            <div style="font-size: 11px; ${!user.is_active ? 'color: var(--accent-danger);' : 'color: var(--text-muted); font-family: monospace;'}">${user.device_uuid}</div>
+          </td>
+          <td>${user.last_active}</td>
+          <td>
+            <label class="switch">
+              <input type="checkbox" ${user.is_active ? 'checked' : ''} onchange="toggleSuspend(this, '${user.id}')">
+              <span class="slider"></span>
+            </label>
+          </td>
+          <td>
+            <button class="btn btn-outline" style="padding: 4px 8px;"><i class="ph ph-dots-three"></i></button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function toggleSuspend(checkbox, userId) {
+      const row = checkbox.closest('tr');
+      const isActive = checkbox.checked;
+      
+      try {
+        // 發送真實的 API 請求修改資料庫
+        await fetch(`http://127.0.0.1:8000/api/users/${userId}/suspend?active=${isActive}`, {
+          method: 'PATCH',
+        });
+        
+        if (isActive) {
+          row.classList.remove('suspended-row');
+          row.querySelector('.device-status').style.opacity = '1';
+        } else {
+          // Play visual effect to show disruption
+          row.style.background = 'rgba(239, 68, 68, 0.2)';
+          setTimeout(() => {
+            row.classList.add('suspended-row');
+            row.style.background = '';
+            row.querySelector('.device-status').style.opacity = '0.5';
+            
+            if (!row.innerText.includes('離職')) {
+               alert('此帳號的連線 Session 已失效。該員工的手機 App 將立刻被強制登出！');
+            }
+          }, 300);
+        }
+      } catch (e) {
+        alert("資料庫更新失敗");
+        checkbox.checked = !isActive; // 復原開關
+      }
+    }
+  </script>
+</body>
+</html>

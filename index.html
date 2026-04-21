@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mobile WMS | 儀表板與熱區分析</title>
+  <link rel="stylesheet" href="./styles/globals.css">
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <!-- Chart.js for data visualization -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <style>
+    /* Dashboard specific styles */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 24px;
+      margin-bottom: 32px;
+    }
+    
+    .stat-card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    
+    .stat-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+    
+    .stat-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 20px;
+    }
+    
+    .icon-blue { background: rgba(59, 130, 246, 0.15); color: var(--accent-primary); }
+    .icon-green { background: rgba(16, 185, 129, 0.15); color: var(--accent-success); }
+    .icon-red { background: rgba(239, 68, 68, 0.15); color: var(--accent-danger); border: 1px solid rgba(239, 68, 68, 0.3); box-shadow: 0 0 15px rgba(239, 68, 68, 0.2); }
+    
+    .stat-value {
+      font-size: 32px;
+      font-weight: 700;
+      font-family: 'Outfit', sans-serif;
+    }
+    
+    .stat-trend {
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    
+    .trend-up { color: var(--accent-success); }
+    .trend-down { color: var(--accent-danger); }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 24px;
+    }
+
+    /* Heatmap simulation styles */
+    .heatmap-container {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+      gap: 8px;
+      height: 300px;
+      margin-top: 16px;
+    }
+
+    .heatmap-cell {
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255,255,255,0.05);
+      position: relative;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    
+    .heatmap-cell:hover {
+      transform: scale(1.05);
+      z-index: 2;
+      border-color: rgba(255,255,255,0.2);
+    }
+
+    /* Activity List */
+    .activity-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .activity-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .activity-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .activity-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-top: 6px;
+    }
+
+    .dot-in { background-color: var(--accent-success); box-shadow: 0 0 8px var(--accent-success); }
+    .dot-out { background-color: var(--accent-primary); box-shadow: 0 0 8px var(--accent-primary); }
+
+    .activity-content {
+      flex: 1;
+    }
+
+    .activity-title {
+      font-size: 14px;
+      font-weight: 500;
+    }
+    
+    .activity-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .activity-time {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="logo">
+        <div class="logo-icon">
+          <i class="ph ph-scan"></i>
+        </div>
+        <div class="logo-text">PulseWMS</div>
+      </div>
+      
+      <nav class="nav-menu">
+        <a href="index.html" class="nav-item active">
+          <i class="ph ph-squares-four"></i>
+          <span>儀表板 Dashboard</span>
+        </a>
+        <a href="#" class="nav-item text-muted" title="即將推出">
+          <i class="ph ph-package"></i>
+          <span>庫存管理 Inventory</span>
+        </a>
+        <a href="roles.html" class="nav-item">
+          <i class="ph ph-users-three"></i>
+          <span>權限與安全 Security</span>
+        </a>
+        <a href="integration.html" class="nav-item">
+          <i class="ph ph-plugs-connected"></i>
+          <span>系統對接 Integrations</span>
+        </a>
+      </nav>
+
+      <div class="user-profile">
+        <div class="avatar">A</div>
+        <div class="user-info">
+          <span class="user-name">Admin</span>
+          <span class="user-role">系統管理員</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <header>
+        <h1 class="header-title">儀表板與熱區分析</h1>
+        <div class="header-actions">
+          <div class="icon-btn">
+            <i class="ph ph-magnifying-glass"></i>
+          </div>
+          <div class="icon-btn">
+            <i class="ph ph-bell"></i>
+            <span class="badge"></span>
+          </div>
+        </div>
+      </header>
+
+      <div class="page-container">
+        <!-- Stats Row -->
+        <div class="stats-grid animate-slide-up">
+          <div class="glass-card stat-card">
+            <div class="stat-header">
+              <span>總庫存數量</span>
+              <div class="stat-icon icon-blue">
+                <i class="ph ph-stack"></i>
+              </div>
+            </div>
+            <div class="stat-value">124,592</div>
+            <div class="stat-trend trend-up">
+              <i class="ph ph-trend-up"></i>
+              <span>較上週增長 4.2%</span>
+            </div>
+          </div>
+
+          <div class="glass-card stat-card delay-100">
+            <div class="stat-header">
+              <span>今日 Edge AI 掃描</span>
+              <div class="stat-icon icon-green">
+                <i class="ph ph-barcode"></i>
+              </div>
+            </div>
+            <div class="stat-value">3,842</div>
+            <div class="stat-trend trend-up">
+              <i class="ph ph-robot"></i>
+              <span>全由手機離線完成</span>
+            </div>
+          </div>
+
+          <div class="glass-card stat-card delay-200" id="alert-card">
+            <div class="stat-header">
+              <span class="text-danger font-semibold">低庫存預警 (即時)</span>
+              <div class="stat-icon icon-red">
+                <i class="ph ph-warning-circle"></i>
+              </div>
+            </div>
+            <div class="stat-value">14 <span style="font-size:14px; font-weight:400; color:var(--text-secondary)">項物品</span></div>
+            <div class="stat-trend trend-down">
+              <i class="ph ph-clock"></i>
+              <span>預計 3 天內耗盡，已發送採購提醒</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Main Dashboard Area -->
+        <div class="main-grid">
+          <!-- Heatmap Card -->
+          <div class="glass-card animate-slide-up delay-200">
+            <div class="card-header">
+              <h2 class="card-title">
+                <i class="ph ph-fire text-warning"></i>
+                倉庫揀貨熱區分析 (Heatmap)
+              </h2>
+              <button class="btn btn-outline" style="padding: 6px 12px; font-size: 12px;">
+                <i class="ph ph-download-simple"></i> 匯出報表
+              </button>
+            </div>
+            <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 8px;">
+              根據員工手機 App 定位與掃描頻率，自動產生的高耗區域。深紅色代表進出最頻繁的區域。
+            </p>
+            <div class="heatmap-container" id="heatmap">
+              <!-- JS 會動態產生熱區 Cell -->
+            </div>
+          </div>
+
+          <!-- Real-time Activity Card -->
+          <div class="glass-card animate-slide-up delay-300">
+            <div class="card-header">
+              <h2 class="card-title">
+                <i class="ph ph-activity text-primary"></i>
+                即時 Edge 掃描動態
+              </h2>
+            </div>
+            <div class="activity-list" id="activity-log">
+              <!-- 第一筆 -->
+              <div class="activity-item">
+                <div class="activity-dot dot-in"></div>
+                <div class="activity-content">
+                  <div class="activity-title">一次多重入庫 (5筆)</div>
+                  <div class="activity-desc">由 David 的 iPhone 14 Pro 離線掃描上傳</div>
+                </div>
+                <div class="activity-time">剛剛</div>
+              </div>
+              <!-- 第二筆 -->
+              <div class="activity-item">
+                <div class="activity-dot dot-out"></div>
+                <div class="activity-content">
+                  <div class="activity-title">語音揀貨出庫</div>
+                  <div class="activity-desc">訂單 #ORD-8821完成。由 Sarah 使用語音導航。</div>
+                </div>
+                <div class="activity-time">3分鐘前</div>
+              </div>
+              <!-- 第三筆 -->
+              <div class="activity-item">
+                <div class="activity-dot dot-in"></div>
+                <div class="activity-content">
+                  <div class="activity-title">OCR 備援辨識入庫</div>
+                  <div class="activity-desc">無條碼舊紙箱透過鏡頭文字辨識登錄。</div>
+                </div>
+                <div class="activity-time">12分鐘前</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="./scripts/main.js"></script>
+</body>
+</html>
