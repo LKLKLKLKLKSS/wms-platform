@@ -10,7 +10,8 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   
   <style>
-    /* Dashboard specific styles */
+    /* 儀表板專用樣式 (Dashboard specific styles) */
+    /* 定義頂部統計卡片的網格排版 */
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -68,7 +69,8 @@
       gap: 24px;
     }
 
-    /* Heatmap simulation styles */
+    /* 熱區圖 (Heatmap) 模擬樣式設定 */
+    /* 定義熱區容器為 5x4 的網格 */
     .heatmap-container {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
@@ -99,7 +101,7 @@
       border-color: rgba(255,255,255,0.2);
     }
 
-    /* Activity List */
+    /* 即時活動列表樣式 (Activity List) */
     .activity-list {
       display: flex;
       flex-direction: column;
@@ -149,12 +151,158 @@
       font-size: 12px;
       color: var(--text-muted);
     }
+
+    /* 登入彈窗 (Modal) 樣式 */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(4px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .login-modal {
+      width: 320px;
+      padding: 24px;
+      text-align: center;
+    }
+    .form-group {
+      margin-top: 16px;
+      text-align: left;
+    }
+    .form-group label {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+      display: block;
+    }
+    .form-group input {
+      width: 100%;
+      padding: 10px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: white;
+      font-family: inherit;
+      outline: none;
+    }
+    .form-group input:focus {
+      border-color: var(--accent-primary);
+    }
+    .btn-full {
+      width: 100%;
+      margin-top: 24px;
+    }
+
+    /* 掃描相機模擬特效 */
+    .scanner-viewport {
+      position: relative;
+      width: 100%;
+      height: 200px;
+      background: rgba(0, 0, 0, 0.8);
+      border: 2px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-top: 16px;
+      margin-bottom: 16px;
+    }
+    .scanner-viewport::before, .scanner-viewport::after {
+      content: ''; position: absolute; width: 24px; height: 24px;
+      border-color: var(--accent-success); border-style: solid; z-index: 10;
+    }
+    .scanner-viewport::before { top: 12px; left: 12px; border-width: 3px 0 0 3px; }
+    .scanner-viewport::after { bottom: 12px; right: 12px; border-width: 0 3px 3px 0; }
+    
+    .scanner-viewport .corner-tr { position: absolute; top: 12px; right: 12px; width: 24px; height: 24px; border-width: 3px 3px 0 0; border-color: var(--accent-success); border-style: solid; z-index: 10; }
+    .scanner-viewport .corner-bl { position: absolute; bottom: 12px; left: 12px; width: 24px; height: 24px; border-width: 0 0 3px 3px; border-color: var(--accent-success); border-style: solid; z-index: 10; }
+    
+    .laser-line {
+      position: absolute;
+      width: 90%;
+      height: 2px;
+      background: #ef4444;
+      left: 5%;
+      top: 10%;
+      box-shadow: 0 0 8px #ef4444, 0 0 16px #ef4444;
+      animation: scan-laser 1.5s infinite linear alternate;
+      display: none;
+    }
+    @keyframes scan-laser {
+      0% { top: 10%; }
+      100% { top: 90%; }
+    }
+
+    /* 員工多頁籤工作站樣式 */
+    .emp-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 8px;
+      overflow-x: auto;
+    }
+    .emp-tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      padding: 8px 16px;
+      font-size: 14px;
+      cursor: pointer;
+      border-radius: 6px;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .emp-tab-btn:hover {
+      background: rgba(255, 255, 255, 0.05);
+      color: white;
+    }
+    .emp-tab-btn.active {
+      background: rgba(59, 130, 246, 0.2);
+      color: var(--accent-primary);
+      font-weight: bold;
+    }
+    .emp-tab-content {
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+    .emp-tab-content.active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .badge-red {
+      background: rgba(239, 68, 68, 0.2);
+      color: var(--accent-danger);
+      padding: 2px 6px;
+      border-radius: 12px;
+      font-size: 10px;
+      margin-left: 4px;
+    }
+    .badge-yellow {
+      background: rgba(245, 158, 11, 0.2);
+      color: #fbbf24;
+      padding: 2px 6px;
+      border-radius: 12px;
+      font-size: 10px;
+      margin-left: 4px;
+    }
   </style>
 </head>
 <body>
 
   <div class="app-container">
-    <!-- Sidebar -->
+    <!-- 側邊導航欄 (Sidebar)：包含系統標誌、選單與使用者資訊 -->
     <aside class="sidebar">
       <div class="logo">
         <div class="logo-icon">
@@ -163,39 +311,24 @@
         <div class="logo-text">PulseWMS</div>
       </div>
       
-      <nav class="nav-menu">
-        <a href="index.html" class="nav-item active">
-          <i class="ph ph-squares-four"></i>
-          <span>儀表板 Dashboard</span>
-        </a>
-        <a href="#" class="nav-item text-muted" title="即將推出">
-          <i class="ph ph-package"></i>
-          <span>庫存管理 Inventory</span>
-        </a>
-        <a href="roles.html" class="nav-item">
-          <i class="ph ph-users-three"></i>
-          <span>權限與安全 Security</span>
-        </a>
-        <a href="integration.html" class="nav-item">
-          <i class="ph ph-plugs-connected"></i>
-          <span>系統對接 Integrations</span>
-        </a>
-      </nav>
+      <nav class="nav-menu" id="auth-nav"></nav>
 
-      <div class="user-profile">
-        <div class="avatar">A</div>
-        <div class="user-info">
-          <span class="user-name">Admin</span>
-          <span class="user-role">系統管理員</span>
-        </div>
-      </div>
+      <div class="user-profile" id="auth-profile"></div>
     </aside>
 
-    <!-- Main Content -->
+    <!-- 主內容區域 (Main Content)：包含頂部標題與儀表板內容 -->
     <main class="main-content">
       <header>
-        <h1 class="header-title">儀表板與熱區分析</h1>
+        <h1 class="header-title" id="page-title">儀表板與熱區分析</h1>
         <div class="header-actions">
+          <!-- 角色切換按鈕 -->
+          <button class="btn btn-primary" id="btn-manager-login" style="display:none; font-size: 14px; padding: 6px 12px;">
+            <i class="ph ph-user-gear"></i> 切換為主管
+          </button>
+          <button class="btn btn-outline" id="btn-employee-login" style="font-size: 14px; padding: 6px 12px;">
+            <i class="ph ph-user"></i> 切換為員工
+          </button>
+
           <div class="icon-btn">
             <i class="ph ph-magnifying-glass"></i>
           </div>
@@ -207,8 +340,10 @@
       </header>
 
       <div class="page-container">
-        <!-- Stats Row -->
-        <div class="stats-grid animate-slide-up">
+        <!-- ================= 管理員/主管視圖 ================= -->
+        <div id="manager-view">
+          <!-- 頂部統計數據列 (Stats Row)：顯示庫存、掃描次數與警報 -->
+          <div class="stats-grid animate-slide-up">
           <div class="glass-card stat-card">
             <div class="stat-header">
               <span>總庫存數量</span>
@@ -252,9 +387,9 @@
           </div>
         </div>
 
-        <!-- Main Dashboard Area -->
+        <!-- 儀表板主要圖表區域：包含熱區圖與即時動態 -->
         <div class="main-grid">
-          <!-- Heatmap Card -->
+          <!-- 熱區圖卡片 (Heatmap Card)：顯示倉庫各區的進出頻率 -->
           <div class="glass-card animate-slide-up delay-200">
             <div class="card-header">
               <h2 class="card-title">
@@ -273,7 +408,7 @@
             </div>
           </div>
 
-          <!-- Real-time Activity Card -->
+          <!-- 即時動態卡片 (Real-time Activity Card)：顯示最新的掃描與入庫記錄 -->
           <div class="glass-card animate-slide-up delay-300">
             <div class="card-header">
               <h2 class="card-title">
@@ -309,13 +444,281 @@
                 </div>
                 <div class="activity-time">12分鐘前</div>
               </div>
+              </div>
             </div>
           </div>
+        </div> <!-- end manager-view -->
+
+        <!-- ================= 員工專屬視圖 (預設隱藏) ================= -->
+        <div id="employee-view" style="display: none;">
+          <div class="glass-card animate-slide-up">
+            
+            <div class="emp-tabs">
+              <button class="emp-tab-btn active" data-target="emp-tab-inventory"><i class="ph ph-package"></i> 總庫存</button>
+              <button class="emp-tab-btn" data-target="emp-tab-inbound"><i class="ph ph-download-simple"></i> 貨物入庫</button>
+              <button class="emp-tab-btn" data-target="emp-tab-order"><i class="ph ph-shopping-cart"></i> 下訂單/出庫</button>
+              <button class="emp-tab-btn" data-target="emp-tab-qa"><i class="ph ph-magnifying-glass"></i> 品保檢驗 <span class="badge-yellow">3</span></button>
+              <button class="emp-tab-btn" data-target="emp-tab-expired"><i class="ph ph-warning-circle"></i> 過期警報 <span class="badge-red">2</span></button>
+            </div>
+
+            <!-- Tab 1: 總庫存 -->
+            <div id="emp-tab-inventory" class="emp-tab-content active">
+              <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 16px;">
+                在此查詢所有儲位的貨物位置。
+              </p>
+              <div style="overflow-x: auto;">
+                <table style="width: 100%; text-align: left; border-collapse: collapse; font-size: 14px;">
+                  <thead>
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.1); color: var(--text-muted);">
+                      <th style="padding: 12px 8px;">料號 (Part No)</th>
+                      <th style="padding: 12px 8px;">物品名稱</th>
+                      <th style="padding: 12px 8px;">目前位置</th>
+                    </tr>
+                  </thead>
+                  <tbody id="employee-inventory-list">
+                    <tr><td colspan="3" style="padding: 12px 8px; text-align:center;">載入中...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Tab 2: 貨物入庫 -->
+            <div id="emp-tab-inbound" class="emp-tab-content">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <p style="font-size: 14px; color: var(--text-secondary);">啟用 Edge AI 相機掃描條碼以快速入庫。</p>
+                <button class="btn btn-primary" id="btn-open-scanner" style="padding: 6px 12px; font-size: 14px; background: var(--accent-success); color: #fff;">
+                  <i class="ph ph-camera"></i> 啟用相機掃描
+                </button>
+              </div>
+              <div class="form-group" style="margin-top: 0;">
+                <label>手動輸入料號</label>
+                <input type="text" placeholder="例如: SKU-8821">
+              </div>
+              <div class="form-group">
+                <label>入庫數量</label>
+                <input type="number" placeholder="10">
+              </div>
+              <button class="btn btn-outline" style="margin-top: 16px; width: 100%;">確認手動入庫</button>
+            </div>
+
+            <!-- Tab 3: 下訂單/出庫 -->
+            <div id="emp-tab-order" class="emp-tab-content">
+              <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 16px;">建立新的領料單或出貨單。</p>
+              <div class="form-group" style="margin-top: 0;">
+                <label>選擇料號型號</label>
+                <select style="width: 100%; padding: 10px; border-radius: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: white;">
+                  <option value="">請選擇料號...</option>
+                  <option value="SKU-8821">SKU-8821 (工業用散熱風扇)</option>
+                  <option value="SKU-9902">SKU-9902 (高效軸承)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>需求數量</label>
+                <input type="number" placeholder="輸入所需數量">
+              </div>
+              <div class="form-group">
+                <label>預計交期 (日期)</label>
+                <input type="date" style="color-scheme: dark; width: 100%; padding: 10px; border-radius: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: white; font-family: inherit;">
+              </div>
+              <div class="form-group">
+                <label>送達位子/產線</label>
+                <input type="text" placeholder="例如: 產線 A 區">
+              </div>
+              <button class="btn btn-primary" style="margin-top: 24px; width: 100%;" onclick="alert('✅ 訂單已成功送出！');">送出訂單</button>
+            </div>
+
+            <!-- Tab 4: 品保檢驗 -->
+            <div id="emp-tab-qa" class="emp-tab-content">
+              <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 16px;">目前待檢驗項目 (3 筆)</p>
+              <div style="overflow-x: auto;">
+                <table style="width: 100%; text-align: left; border-collapse: collapse; font-size: 14px;">
+                  <thead>
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.1); color: var(--text-muted);">
+                      <th style="padding: 12px 8px;">批號</th>
+                      <th style="padding: 12px 8px;">物品名稱</th>
+                      <th style="padding: 12px 8px;">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                      <td style="padding: 12px 8px;">BAT-2023X</td>
+                      <td style="padding: 12px 8px;">鋰離子電池模組</td>
+                      <td style="padding: 12px 8px; display:flex; gap:8px;">
+                        <button class="btn btn-primary" style="padding:4px 8px; font-size:12px; background:var(--accent-success);" onclick="this.parentElement.parentElement.style.display='none'; alert('已通過檢驗！');"><i class="ph ph-check"></i> 通過</button>
+                        <button class="btn btn-outline" style="padding:4px 8px; font-size:12px; color:var(--accent-danger); border-color:var(--accent-danger);" onclick="this.parentElement.parentElement.style.display='none'; alert('已退回！');"><i class="ph ph-x"></i> 退回</button>
+                      </td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                      <td style="padding: 12px 8px;">MOT-V88</td>
+                      <td style="padding: 12px 8px;">伺服馬達</td>
+                      <td style="padding: 12px 8px; display:flex; gap:8px;">
+                        <button class="btn btn-primary" style="padding:4px 8px; font-size:12px; background:var(--accent-success);" onclick="this.parentElement.parentElement.style.display='none'; alert('已通過檢驗！');"><i class="ph ph-check"></i> 通過</button>
+                        <button class="btn btn-outline" style="padding:4px 8px; font-size:12px; color:var(--accent-danger); border-color:var(--accent-danger);" onclick="this.parentElement.parentElement.style.display='none'; alert('已退回！');"><i class="ph ph-x"></i> 退回</button>
+                      </td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                      <td style="padding: 12px 8px;">SEN-001</td>
+                      <td style="padding: 12px 8px;">紅外線感測器</td>
+                      <td style="padding: 12px 8px; display:flex; gap:8px;">
+                        <button class="btn btn-primary" style="padding:4px 8px; font-size:12px; background:var(--accent-success);" onclick="this.parentElement.parentElement.style.display='none'; alert('已通過檢驗！');"><i class="ph ph-check"></i> 通過</button>
+                        <button class="btn btn-outline" style="padding:4px 8px; font-size:12px; color:var(--accent-danger); border-color:var(--accent-danger);" onclick="this.parentElement.parentElement.style.display='none'; alert('已退回！');"><i class="ph ph-x"></i> 退回</button>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Tab 5: 過期警報 -->
+            <div id="emp-tab-expired" class="emp-tab-content">
+              <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 16px;">已過期或即將過期的庫存 (2 筆)</p>
+              <div style="overflow-x: auto;">
+                <table style="width: 100%; text-align: left; border-collapse: collapse; font-size: 14px;">
+                  <thead>
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.1); color: var(--text-muted);">
+                      <th style="padding: 12px 8px;">料號</th>
+                      <th style="padding: 12px 8px;">狀態</th>
+                      <th style="padding: 12px 8px;">過期日</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                      <td style="padding: 12px 8px;">CHM-A101 (化學溶劑)</td>
+                      <td style="padding: 12px 8px;"><span class="badge-red">已過期</span></td>
+                      <td style="padding: 12px 8px; color: var(--accent-danger);">2026-05-01</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                      <td style="padding: 12px 8px;">GLU-B99 (工業用膠)</td>
+                      <td style="padding: 12px 8px;"><span class="badge-yellow">即將過期</span></td>
+                      <td style="padding: 12px 8px; color: #fbbf24;">2026-05-10</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <button class="btn btn-outline" style="margin-top: 16px; width: 100%; color: var(--accent-danger); border-color: var(--accent-danger);" onclick="alert('已送出報廢申請！');">產生報廢申請單</button>
+            </div>
+
+          </div>
+        </div> <!-- end employee-view -->
+        
+      </div>
+      
+      <!-- ================= 登入彈窗（角色選擇）================= -->
+      <div class="modal-overlay" id="login-modal-overlay">
+        <div class="glass-card animate-slide-up" style="width:520px;max-width:95vw;max-height:90vh;overflow-y:auto">
+          <h2 style="font-size:20px;margin-bottom:6px;text-align:center"><i class="ph ph-scan" style="color:var(--accent-primary)"></i> PulseWMS 登入</h2>
+          <p style="font-size:13px;color:var(--text-muted);text-align:center;margin-bottom:20px">選擇您的職位快速登入，或輸入帳號密碼</p>
+
+          <!-- 快速登入卡片 -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px" id="role-cards">
+            <div class="role-login-card" onclick="quickLogin('EMP-001')" style="background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.2);border-radius:10px;padding:14px;cursor:pointer;transition:all 0.2s" onmouseover="this.style.background='rgba(59,130,246,0.15)'" onmouseout="this.style.background='rgba(59,130,246,0.08)'">
+              <div style="font-size:24px;margin-bottom:6px">🛡️</div>
+              <div style="font-weight:600;font-size:14px">系統管理員</div>
+              <div style="font-size:12px;color:var(--text-muted);margin-top:2px">David Lee · EMP-001</div>
+              <div style="font-size:11px;color:var(--accent-primary);margin-top:6px">全部功能</div>
+            </div>
+            <div class="role-login-card" onclick="quickLogin('EMP-MGR')" style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);border-radius:10px;padding:14px;cursor:pointer;transition:all 0.2s" onmouseover="this.style.background='rgba(16,185,129,0.15)'" onmouseout="this.style.background='rgba(16,185,129,0.08)'">
+              <div style="font-size:24px;margin-bottom:6px">👔</div>
+              <div style="font-weight:600;font-size:14px">主管</div>
+              <div style="font-size:12px;color:var(--text-muted);margin-top:2px">王志明 · EMP-MGR</div>
+              <div style="font-size:11px;color:var(--accent-success);margin-top:6px">工單・配發・採購審核・產線</div>
+            </div>
+            <div class="role-login-card" onclick="quickLogin('EMP-042')" style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);border-radius:10px;padding:14px;cursor:pointer;transition:all 0.2s" onmouseover="this.style.background='rgba(245,158,11,0.15)'" onmouseout="this.style.background='rgba(245,158,11,0.08)'">
+              <div style="font-size:24px;margin-bottom:6px">📦</div>
+              <div style="font-weight:600;font-size:14px">倉庫人員</div>
+              <div style="font-size:12px;color:var(--text-muted);margin-top:2px">Sarah Chen · EMP-042</div>
+              <div style="font-size:11px;color:var(--accent-warning);margin-top:6px">倉庫配發・申請採購</div>
+            </div>
+            <div class="role-login-card" onclick="quickLogin('EMP-PRC')" style="background:rgba(167,139,250,0.08);border:1px solid rgba(167,139,250,0.2);border-radius:10px;padding:14px;cursor:pointer;transition:all 0.2s" onmouseover="this.style.background='rgba(167,139,250,0.15)'" onmouseout="this.style.background='rgba(167,139,250,0.08)'">
+              <div style="font-size:24px;margin-bottom:6px">🛒</div>
+              <div style="font-weight:600;font-size:14px">採購人員</div>
+              <div style="font-size:12px;color:var(--text-muted);margin-top:2px">林采薇 · EMP-PRC</div>
+              <div style="font-size:11px;color:#a78bfa;margin-top:6px">採購審核・供應商確認</div>
+            </div>
+            <div class="role-login-card" onclick="quickLogin('EMP-PRD')" style="grid-column:1/-1;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);border-radius:10px;padding:14px;cursor:pointer;transition:all 0.2s" onmouseover="this.style.background='rgba(239,68,68,0.15)'" onmouseout="this.style.background='rgba(239,68,68,0.08)'">
+              <div style="display:flex;align-items:center;gap:12px">
+                <div style="font-size:28px">⚙️</div>
+                <div>
+                  <div style="font-weight:600;font-size:14px">產線人員</div>
+                  <div style="font-size:12px;color:var(--text-muted)">陳建宏 · EMP-PRD</div>
+                  <div style="font-size:11px;color:var(--accent-danger);margin-top:4px">產線看板・確認收料・回報產量</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 帳號密碼登入 -->
+          <div style="border-top:1px solid var(--border-color);padding-top:16px">
+            <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;text-align:center">或輸入帳號密碼（所有帳號密碼皆為 1234）</p>
+            <div class="form-group">
+              <label for="emp-account">員工編號</label>
+              <input type="text" id="emp-account" placeholder="EMP-001" style="width:100%;padding:10px;background:rgba(0,0,0,0.25);border:1px solid var(--border-color);border-radius:8px;color:white;font-family:inherit;outline:none">
+            </div>
+            <div class="form-group">
+              <label for="emp-password">密碼</label>
+              <input type="password" id="emp-password" placeholder="1234" style="width:100%;padding:10px;background:rgba(0,0,0,0.25);border:1px solid var(--border-color);border-radius:8px;color:white;font-family:inherit;outline:none">
+            </div>
+            <div id="login-error" style="color:var(--accent-danger);font-size:13px;margin-bottom:8px;display:none"></div>
+            <button class="btn btn-primary btn-full" id="btn-submit-login"><i class="ph ph-sign-in"></i> 登入系統</button>
+          </div>
+        </div>
+      </div>
+      
+      <!-- ================= 掃描相機彈窗 ================= -->
+      <div class="modal-overlay" id="scanner-modal-overlay">
+        <div class="glass-card login-modal animate-slide-up" style="width: 340px;">
+          <h2 style="font-size: 20px; margin-bottom: 8px;" id="scanner-title">掃描條碼中</h2>
+          <p style="font-size: 12px; color: var(--text-secondary);" id="scanner-status-text">請將鏡頭對準貨物條碼或 QR Code</p>
+          
+          <div class="scanner-viewport">
+            <div class="corner-tr"></div>
+            <div class="corner-bl"></div>
+            <div class="laser-line" id="laser-line"></div>
+          </div>
+          
+          <button class="btn btn-outline btn-full" id="btn-cancel-scanner" style="margin-top: 8px;">取消掃描</button>
         </div>
       </div>
     </main>
   </div>
 
-  <script src="./scripts/main.js"></script>
+  <script src="./scripts/auth.js"></script>
+  <script src="./scripts/main.js?v=4"></script>
+  <script>
+    // 初始化 auth（儀表板所有角色均可看）
+    initAuth('dashboard', null);
+
+    // 若未登入則顯示登入彈窗
+    if (!getAuth()) {
+      document.getElementById('login-modal-overlay').style.opacity = '1';
+      document.getElementById('login-modal-overlay').style.pointerEvents = 'auto';
+    }
+
+    // 角色卡片快速登入
+    function quickLogin(userId) {
+      const result = wmsLogin(userId, '1234');
+      if (result.ok) {
+        document.getElementById('login-modal-overlay').style.opacity = '0';
+        document.getElementById('login-modal-overlay').style.pointerEvents = 'none';
+        initAuth('dashboard', null);
+      }
+    }
+
+    // 帳號密碼登入按鈕
+    document.getElementById('btn-submit-login').addEventListener('click', () => {
+      const userId = document.getElementById('emp-account').value.trim().toUpperCase();
+      const password = document.getElementById('emp-password').value;
+      const result = wmsLogin(userId, password);
+      if (result.ok) {
+        document.getElementById('login-modal-overlay').style.opacity = '0';
+        document.getElementById('login-modal-overlay').style.pointerEvents = 'none';
+        initAuth('dashboard', null);
+      } else {
+        const errEl = document.getElementById('login-error');
+        errEl.textContent = result.msg;
+        errEl.style.display = 'block';
+      }
+    });
+  </script>
 </body>
 </html>

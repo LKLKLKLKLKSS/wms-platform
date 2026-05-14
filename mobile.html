@@ -8,6 +8,12 @@
   <script src="https://unpkg.com/@phosphor-icons/web"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   
+  <!-- PWA Setup -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="apple-touch-icon" href="/assets/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <style>
     :root {
       --bg: #0f172a;
@@ -188,8 +194,8 @@
       <span style="font-size: 12px; color: var(--text-muted);" id="scan-count">已掃描: 0</span>
     </div>
 
-    <!-- For demo purpose: Mobile needs the computer's local IP -->
-    <div class="server-setup">
+    <!-- 後端與前端在同一伺服器，自動使用相對路徑，隱藏手動輸入框 -->
+    <div class="server-setup" style="display: none;">
       <input type="text" id="api-url" placeholder="伺服器 IP (例如 192.168.1.100)" value="127.0.0.1">
     </div>
 
@@ -239,10 +245,8 @@
 
     // Upload to Backend API
     async function uploadScan(scannedCode) {
-      let ip = document.getElementById('api-url').value.trim();
-      if (!ip) ip = "127.0.0.1";
-      
-      const endpoint = `http://${ip}:8000/api/inventory/scan`;
+      // 自動使用目前連線的網址與協議，避免 HTTPS 混和內容錯誤 (Mixed Content)
+      const endpoint = `/api/inventory/scan`;
       
       try {
         const response = await fetch(endpoint, {
@@ -299,6 +303,16 @@
       if(btn) btn.innerText = "授權使用相機";
     }, 500);
 
+    // Register Service Worker for PWA
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').then(reg => {
+          console.log('ServiceWorker registration successful with scope: ', reg.scope);
+        }).catch(err => {
+          console.log('ServiceWorker registration failed: ', err);
+        });
+      });
+    }
   </script>
 </body>
 </html>

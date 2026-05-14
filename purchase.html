@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PulseWMS | 採購審核</title>
+  <link rel="stylesheet" href="./styles/globals.css">
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <script src="./scripts/auth.js"></script>
+  <style>
+    .pr-card { background: rgba(25,34,52,0.7); border: 1px solid var(--border-color); border-radius: 12px; padding: 20px; margin-bottom: 16px; transition: all 0.2s; }
+    .pr-card:hover { border-color: rgba(59,130,246,0.2); }
+    .pr-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .pr-id { font-family: monospace; font-size: 16px; color: var(--accent-secondary); font-weight: 700; }
+    .status-badge { padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .s-pending { background: rgba(245,158,11,0.15); color: var(--accent-warning); }
+    .s-approved { background: rgba(59,130,246,0.15); color: var(--accent-primary); }
+    .s-rejected { background: rgba(239,68,68,0.15); color: var(--accent-danger); }
+    .s-buying { background: rgba(139,92,246,0.15); color: #a78bfa; }
+    .s-arrived { background: rgba(16,185,129,0.15); color: var(--accent-success); }
+    .pr-body { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; font-size: 13px; }
+    .pr-field { display: flex; flex-direction: column; gap: 3px; }
+    .pr-field-label { color: var(--text-muted); font-size: 12px; }
+    .pr-field-val { color: var(--text-primary); font-weight: 500; }
+    .pr-reason { margin-top: 14px; padding: 12px 14px; background: rgba(0,0,0,0.2); border-radius: 8px; font-size: 13px; color: var(--text-secondary); border-left: 3px solid var(--accent-warning); }
+    .action-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-color); }
+    .flow-bar { display: flex; align-items: center; gap: 0; margin: 20px 0; overflow-x: auto; padding-bottom: 4px; }
+    .flow-step { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 100px; }
+    .flow-dot { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; border: 2px solid; transition: all 0.3s; }
+    .flow-label { font-size: 11px; color: var(--text-muted); text-align: center; }
+    .flow-line { flex: 1; height: 2px; min-width: 30px; margin-top: -20px; }
+    .step-done { border-color: var(--accent-success); background: rgba(16,185,129,0.15); color: var(--accent-success); }
+    .step-active { border-color: var(--accent-primary); background: rgba(59,130,246,0.15); color: var(--accent-primary); animation: pulse 1.5s infinite; }
+    .step-idle { border-color: var(--border-color); background: rgba(0,0,0,0.2); color: var(--text-muted); }
+    .line-done { background: var(--accent-success); }
+    .line-idle { background: var(--border-color); }
+    @keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(59,130,246,0.4)} 50%{box-shadow:0 0 0 6px rgba(59,130,246,0)} }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.65); backdrop-filter: blur(4px); z-index: 1000; display: none; align-items: center; justify-content: center; }
+    .modal-overlay.open { display: flex; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .form-group label { font-size: 13px; color: var(--text-secondary); }
+    .form-group input, .form-group select, .form-group textarea { padding: 10px 14px; background: rgba(0,0,0,0.25); border: 1px solid var(--border-color); border-radius: 8px; color: white; font-family: inherit; font-size: 14px; outline: none; }
+    .form-group input:focus, .form-group textarea:focus { border-color: var(--accent-primary); }
+    .tabs { display: flex; gap: 4px; margin-bottom: 20px; background: rgba(0,0,0,0.2); padding: 4px; border-radius: 10px; }
+    .tab-btn { padding: 8px 16px; border: none; background: transparent; color: var(--text-secondary); border-radius: 8px; cursor: pointer; font-size: 13px; font-family: inherit; transition: all 0.2s; }
+    .tab-btn.active { background: rgba(59,130,246,0.2); color: var(--accent-primary); font-weight: 600; }
+    .empty-state { text-align:center;padding:60px 20px;color:var(--text-muted); }
+    .empty-state i { font-size:48px;margin-bottom:12px;display:block;opacity:.4; }
+  </style>
+</head>
+<body>
+<div class="app-container">
+  <aside class="sidebar">
+    <div class="logo"><div class="logo-icon"><i class="ph ph-scan"></i></div><div class="logo-text">PulseWMS</div></div>
+    <nav class="nav-menu" id="auth-nav"></nav>
+    <div class="user-profile" id="auth-profile"></div>
+  </aside>
+  <main class="main-content">
+    <header>
+      <h1 class="header-title"><i class="ph ph-shopping-cart-simple" style="color:var(--accent-primary)"></i> 採購申請審核</h1>
+      <div class="header-actions">
+        <button class="btn btn-outline" onclick="loadPRs()"><i class="ph ph-arrows-clockwise"></i> 重新整理</button>
+      </div>
+    </header>
+    <div class="page-container">
+      <div class="tabs">
+        <button class="tab-btn active" data-filter="all">全部</button>
+        <button class="tab-btn" data-filter="待審核">待審核 <span id="badge-pending" style="background:rgba(245,158,11,0.2);color:var(--accent-warning);padding:1px 6px;border-radius:10px;font-size:11px;margin-left:4px"></span></button>
+        <button class="tab-btn" data-filter="主管已核准">待採購確認</button>
+        <button class="tab-btn" data-filter="採購中">採購中</button>
+        <button class="tab-btn" data-filter="已到貨">已到貨</button>
+        <button class="tab-btn" data-filter="主管退回">退回</button>
+      </div>
+      <div id="pr-list"><div class="empty-state"><i class="ph ph-spinner"></i>載入中...</div></div>
+    </div>
+  </main>
+</div>
+
+<!-- 主管審核 Modal -->
+<div class="modal-overlay" id="review-modal">
+  <div class="glass-card animate-slide-up" style="width:440px;max-width:92vw">
+    <h3 style="margin-bottom:16px;font-size:18px" id="review-title">審核採購申請</h3>
+    <div class="form-group"><label>審核人（主管）</label><input id="rev-reviewer" value="倉庫主管"></div>
+    <div class="form-group"><label>審核意見</label><textarea id="rev-note" placeholder="核准/退回原因說明..." style="min-height:80px"></textarea></div>
+    <div style="display:flex;gap:12px;margin-top:8px">
+      <button class="btn btn-primary" style="flex:1;background:linear-gradient(135deg,var(--accent-success),#059669)" onclick="submitReview('approve')"><i class="ph ph-check-circle"></i> 核准</button>
+      <button class="btn btn-outline" style="flex:1;color:var(--accent-danger);border-color:var(--accent-danger)" onclick="submitReview('reject')"><i class="ph ph-x-circle"></i> 退回</button>
+      <button class="btn btn-outline" onclick="document.getElementById('review-modal').classList.remove('open')">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 採購確認 Modal -->
+<div class="modal-overlay" id="proc-modal">
+  <div class="glass-card animate-slide-up" style="width:480px;max-width:92vw">
+    <h3 style="margin-bottom:16px;font-size:18px"><i class="ph ph-storefront" style="color:var(--accent-primary)"></i> 採購確認</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="form-group"><label>供應商名稱</label><input id="proc-supplier" placeholder="XXX 貿易有限公司"></div>
+      <div class="form-group"><label>單價（元）</label><input id="proc-price" type="number" min="0" step="0.01" placeholder="0.00"></div>
+    </div>
+    <div class="form-group"><label>預計到貨日</label><input id="proc-arrival" type="date" style="color-scheme:dark"></div>
+    <div class="form-group"><label>採購備註</label><textarea id="proc-note" placeholder="訂單號碼、特殊條件等..." style="min-height:70px"></textarea></div>
+    <div style="display:flex;gap:12px;margin-top:8px">
+      <button class="btn btn-primary" style="flex:1" onclick="submitProc()"><i class="ph ph-paper-plane-tilt"></i> 確認下單</button>
+      <button class="btn btn-outline" style="flex:1" onclick="document.getElementById('proc-modal').classList.remove('open')">取消</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:8000';
+let allPRs = [], currentPrId = null, filterStatus = 'all';
+
+// 初始化：admin/manager/warehouse/procurement 可看
+initAuth('purchase', ['admin','manager','warehouse','procurement']);
+
+async function loadPRs() {
+  const res = await fetch(`${API}/api/purchase-requests`);
+  allPRs = await res.json();
+  const pendingCount = allPRs.filter(p => p.status === '待審核').length;
+  document.getElementById('badge-pending').textContent = pendingCount || '';
+  renderPRs();
+}
+
+function getStatusClass(s) {
+  return {待審核:'s-pending',主管已核准:'s-approved',主管退回:'s-rejected',採購中:'s-buying',已到貨:'s-arrived'}[s] || 's-pending';
+}
+
+function getFlowSteps(pr) {
+  const steps = ['申請送出','主管審核','採購確認','已到貨'];
+  const statusIndex = {待審核:0,主管已核准:1,主管退回:1,採購中:2,已到貨:3}[pr.status] ?? 0;
+  const icons = ['ph-paper-plane-tilt','ph-user-check','ph-storefront','ph-package-check'];
+  const isRejected = pr.status === '主管退回';
+  return `<div class="flow-bar">` + steps.map((s, i) => {
+    const done = !isRejected && i < statusIndex;
+    const active = !isRejected && i === statusIndex;
+    const dotClass = done ? 'step-done' : active ? 'step-active' : 'step-idle';
+    const lineClass = done ? 'line-done' : 'line-idle';
+    return `<div class="flow-step"><div class="flow-dot ${dotClass}"><i class="ph ${icons[i]}"></i></div><div class="flow-label">${s}</div></div>${i < steps.length-1 ? `<div class="flow-line ${lineClass}"></div>` : ''}`;
+  }).join('') + `</div>`;
+}
+
+function renderPRs() {
+  const container = document.getElementById('pr-list');
+  const data = filterStatus === 'all' ? allPRs : allPRs.filter(p => p.status === filterStatus);
+  if (!data.length) {
+    container.innerHTML = `<div class="empty-state"><i class="ph ph-clipboard-text"></i><p>此分類目前無採購申請</p></div>`;
+    return;
+  }
+  container.innerHTML = data.map(pr => {
+    const sc = getStatusClass(pr.status);
+    const totalCost = pr.unit_price && pr.qty_needed ? `NT$ ${(pr.unit_price * pr.qty_needed).toLocaleString()}` : '—';
+    return `<div class="pr-card">
+      <div class="pr-header">
+        <div>
+          <div class="pr-id">${pr.id}</div>
+          <div style="font-size:13px;color:var(--text-secondary);margin-top:3px">申請人: ${pr.requester} &nbsp;|&nbsp; ${pr.created_at.split('T')[0]}</div>
+        </div>
+        <span class="status-badge ${sc}">${pr.status}</span>
+      </div>
+      ${getFlowSteps(pr)}
+      <div class="pr-body">
+        <div class="pr-field"><span class="pr-field-label">物料名稱</span><span class="pr-field-val">${pr.material_name}</span></div>
+        <div class="pr-field"><span class="pr-field-label">料號</span><span class="pr-field-val" style="font-family:monospace">${pr.material_sku}</span></div>
+        <div class="pr-field"><span class="pr-field-label">申請數量</span><span class="pr-field-val" style="color:var(--accent-warning)">${pr.qty_needed} 個</span></div>
+        <div class="pr-field"><span class="pr-field-label">當時庫存</span><span class="pr-field-val">${pr.qty_in_stock} 個</span></div>
+        ${pr.supplier ? `<div class="pr-field"><span class="pr-field-label">供應商</span><span class="pr-field-val">${pr.supplier}</span></div>` : ''}
+        ${pr.unit_price ? `<div class="pr-field"><span class="pr-field-label">單價</span><span class="pr-field-val">NT$ ${pr.unit_price.toLocaleString()}</span></div>` : ''}
+        ${pr.unit_price ? `<div class="pr-field"><span class="pr-field-label">預估總價</span><span class="pr-field-val" style="color:var(--accent-success)">${totalCost}</span></div>` : ''}
+        ${pr.expected_arrival ? `<div class="pr-field"><span class="pr-field-label">預計到貨</span><span class="pr-field-val">${pr.expected_arrival}</span></div>` : ''}
+        ${pr.work_order_id ? `<div class="pr-field"><span class="pr-field-label">關聯工單</span><span class="pr-field-val" style="color:var(--accent-secondary)">${pr.work_order_id}</span></div>` : ''}
+      </div>
+      <div class="pr-reason"><i class="ph ph-note"></i> ${pr.reason}</div>
+      ${pr.reviewer_note ? `<div class="pr-reason" style="border-left-color:var(--accent-primary);margin-top:8px"><i class="ph ph-user-check"></i> 主管意見: ${pr.reviewer_note}</div>` : ''}
+      ${pr.procurement_note ? `<div class="pr-reason" style="border-left-color:var(--accent-success);margin-top:8px"><i class="ph ph-storefront"></i> 採購備註: ${pr.procurement_note}</div>` : ''}
+      <div class="action-row">
+        ${pr.status === '待審核' && canDo(['admin','manager']) ? `<button class="btn btn-primary" onclick="openReview('${pr.id}')"><i class="ph ph-user-check"></i> 主管審核</button>` : ''}
+        ${pr.status === '主管已核准' && canDo(['admin','procurement']) ? `<button class="btn btn-primary" onclick="openProc('${pr.id}')"><i class="ph ph-storefront"></i> 採購確認</button>` : ''}
+        ${pr.status === '採購中' && canDo(['admin','warehouse','procurement']) ? `<button class="btn btn-outline" style="color:var(--accent-success);border-color:var(--accent-success)" onclick="markArrived('${pr.id}')"><i class="ph ph-package-check"></i> 確認到貨（自動入庫）</button>` : ''}
+        ${pr.status === '主管退回' ? `<span style="color:var(--accent-danger);font-size:13px"><i class="ph ph-x-circle"></i> 已退回，請重新申請或修改</span>` : ''}
+        ${pr.status === '已到貨' ? `<span style="color:var(--accent-success);font-size:13px"><i class="ph ph-check-circle"></i> 採購完成，庫存已更新</span>` : ''}
+        ${pr.status === '待審核' && canDo(['warehouse']) ? `<span style="color:var(--text-muted);font-size:13px"><i class="ph ph-clock"></i> 等待主管審核中...</span>` : ''}
+        ${pr.status === '主管已核准' && canDo(['warehouse']) ? `<span style="color:var(--text-muted);font-size:13px"><i class="ph ph-clock"></i> 等待採購確認中...</span>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openReview(id) {
+  currentPrId = id;
+  document.getElementById('review-modal').classList.add('open');
+}
+
+async function submitReview(action) {
+  const payload = { action, reviewer: document.getElementById('rev-reviewer').value, note: document.getElementById('rev-note').value };
+  await fetch(`${API}/api/purchase-requests/${currentPrId}/review`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  document.getElementById('review-modal').classList.remove('open');
+  loadPRs();
+}
+
+function openProc(id) {
+  currentPrId = id;
+  document.getElementById('proc-arrival').valueAsDate = new Date(Date.now() + 7*86400000);
+  document.getElementById('proc-modal').classList.add('open');
+}
+
+async function submitProc() {
+  const payload = {
+    supplier: document.getElementById('proc-supplier').value,
+    unit_price: parseFloat(document.getElementById('proc-price').value) || null,
+    expected_arrival: document.getElementById('proc-arrival').value,
+    note: document.getElementById('proc-note').value
+  };
+  await fetch(`${API}/api/purchase-requests/${currentPrId}/procurement`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  document.getElementById('proc-modal').classList.remove('open');
+  loadPRs();
+}
+
+async function markArrived(id) {
+  if (!confirm('確認到貨？系統將自動將物料數量加入庫存。')) return;
+  await fetch(`${API}/api/purchase-requests/${id}/arrived`, { method:'PATCH' });
+  loadPRs();
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    filterStatus = btn.dataset.filter;
+    renderPRs();
+  });
+});
+
+loadPRs();
+</script>
+</body>
+</html>

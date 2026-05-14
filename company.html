@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PulseWMS | 公司設定</title>
+  <meta name="description" content="設定公司資料、產線配置與 BOM 物料清單">
+  <link rel="stylesheet" href="./styles/globals.css">
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <script src="./scripts/auth.js"></script>
+  <style>
+    .section-title { font-size: 16px; font-weight: 600; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; color: var(--accent-primary); }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label { font-size: 13px; color: var(--text-secondary); }
+    .form-group input, .form-group select, .form-group textarea {
+      padding: 10px 14px; background: rgba(0,0,0,0.25); border: 1px solid var(--border-color);
+      border-radius: 8px; color: white; font-family: inherit; font-size: 14px; outline: none; transition: border-color 0.2s;
+    }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--accent-primary); }
+    .form-group textarea { resize: vertical; min-height: 80px; }
+    select option { background: #1a2235; }
+    .tag-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .tag { background: rgba(59,130,246,0.15); border: 1px solid rgba(59,130,246,0.3); color: var(--accent-primary);
+           padding: 4px 12px; border-radius: 20px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+    .tag .del { cursor: pointer; opacity: 0.7; transition: opacity 0.2s; font-size: 11px; }
+    .tag .del:hover { opacity: 1; color: var(--accent-danger); }
+    .add-tag-row { display: flex; gap: 8px; margin-top: 10px; }
+    .add-tag-row input { flex: 1; }
+    .bom-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .bom-table th { padding: 10px 12px; text-align: left; color: var(--text-muted); font-weight: 500; border-bottom: 1px solid var(--border-color); }
+    .bom-table td { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); vertical-align: middle; }
+    .bom-table tr:hover td { background: rgba(255,255,255,0.02); }
+    .badge-req { background: rgba(16,185,129,0.15); color: var(--accent-success); padding: 2px 8px; border-radius: 12px; font-size: 12px; }
+    .badge-opt { background: rgba(245,158,11,0.15); color: var(--accent-warning); padding: 2px 8px; border-radius: 12px; font-size: 12px; }
+    .tabs { display: flex; gap: 4px; margin-bottom: 24px; background: rgba(0,0,0,0.2); padding: 4px; border-radius: 10px; }
+    .tab-btn { flex: 1; padding: 10px; border: none; background: transparent; color: var(--text-secondary);
+               border-radius: 8px; cursor: pointer; font-size: 14px; font-family: inherit; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 6px; }
+    .tab-btn.active { background: rgba(59,130,246,0.2); color: var(--accent-primary); font-weight: 600; }
+    .tab-content { display: none; } .tab-content.active { display: block; animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }
+    .save-banner { display: none; position: fixed; bottom: 32px; right: 32px; z-index: 100; background: var(--accent-success); color: white;
+                   padding: 12px 24px; border-radius: 12px; font-weight: 600; box-shadow: 0 8px 24px rgba(16,185,129,0.4);
+                   animation: slideIn 0.3s ease; }
+    @keyframes slideIn { from{transform:translateY(20px);opacity:0} to{transform:translateY(0);opacity:1} }
+    .industry-icon { font-size: 48px; text-align: center; margin: 8px 0; }
+  </style>
+</head>
+<body>
+<div class="app-container">
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-icon"><i class="ph ph-scan"></i></div>
+      <div class="logo-text">PulseWMS</div>
+    </div>
+    <nav class="nav-menu" id="auth-nav"></nav>
+    <div class="user-profile" id="auth-profile"></div>
+  </aside>
+
+  <main class="main-content">
+    <header>
+      <h1 class="header-title"><i class="ph ph-buildings" style="color:var(--accent-primary)"></i> 公司設定</h1>
+      <div class="header-actions">
+        <button class="btn btn-primary" id="btn-save-all" onclick="saveAll()"><i class="ph ph-floppy-disk"></i> 儲存設定</button>
+      </div>
+    </header>
+    <div class="page-container">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-company"><i class="ph ph-buildings"></i> 公司基本資料</button>
+        <button class="tab-btn" data-tab="tab-lines"><i class="ph ph-path"></i> 產線管理</button>
+        <button class="tab-btn" data-tab="tab-bom"><i class="ph ph-tree-structure"></i> BOM 物料清單</button>
+        <button class="tab-btn" data-tab="tab-system"><i class="ph ph-gear"></i> 系統參數</button>
+      </div>
+
+      <!-- Tab 1: 公司基本資料 -->
+      <div id="tab-company" class="tab-content active">
+        <div class="glass-card animate-slide-up">
+          <p class="section-title"><i class="ph ph-info"></i> 公司資訊</p>
+          <div class="form-grid">
+            <div class="form-group"><label>公司名稱 *</label><input id="c-name" type="text" placeholder="例如：台灣精密工業股份有限公司"></div>
+            <div class="form-group"><label>統一編號</label><input id="c-tax" type="text" placeholder="00000000"></div>
+            <div class="form-group"><label>聯絡人</label><input id="c-contact" type="text" placeholder="負責人姓名"></div>
+            <div class="form-group"><label>聯絡電話</label><input id="c-phone" type="text" placeholder="02-XXXX-XXXX"></div>
+            <div class="form-group" style="grid-column: 1/-1"><label>公司地址</label><input id="c-address" type="text" placeholder="縣市 區 路 號"></div>
+            <div class="form-group"><label>產業別</label>
+              <select id="c-industry">
+                <option value="製造業">製造業</option><option value="食品加工">食品加工</option>
+                <option value="電子業">電子業</option><option value="汽車零件">汽車零件</option>
+                <option value="化工業">化工業</option><option value="其他">其他</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: 產線管理 -->
+      <div id="tab-lines" class="tab-content">
+        <div class="glass-card animate-slide-up">
+          <p class="section-title"><i class="ph ph-path"></i> 產線清單（可自由新增/刪除，適用本公司實際配置）</p>
+          <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">設定後，生產工單的「指定產線」選單與產線看板將自動更新。</p>
+          <div class="tag-list" id="lines-tags"></div>
+          <div class="add-tag-row">
+            <input type="text" id="new-line-input" placeholder="輸入產線名稱，例如：焊接線、包裝線" onkeydown="if(event.key==='Enter')addLine()">
+            <button class="btn btn-primary" onclick="addLine()"><i class="ph ph-plus"></i> 新增</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: BOM 管理 -->
+      <div id="tab-bom" class="tab-content">
+        <div class="glass-card animate-slide-up">
+          <div class="card-header">
+            <p class="section-title" style="margin:0"><i class="ph ph-tree-structure"></i> 成品 BOM 清單</p>
+            <button class="btn btn-primary" onclick="showAddBomModal()"><i class="ph ph-plus"></i> 新增 BOM 項目</button>
+          </div>
+          <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px;">定義每個成品需要哪些原材料與用量，系統會在開立領料單時自動展料。</p>
+          <div style="overflow-x:auto">
+            <table class="bom-table">
+              <thead><tr><th>成品料號</th><th>成品名稱</th><th>原材料料號</th><th>原材料名稱</th><th>用量</th><th>單位</th><th>類型</th><th>操作</th></tr></thead>
+              <tbody id="bom-tbody"><tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text-muted)">載入中...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 4: 系統參數 -->
+      <div id="tab-system" class="tab-content">
+        <div class="glass-card animate-slide-up">
+          <p class="section-title"><i class="ph ph-gear"></i> 系統參數設定</p>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>採購審核層級</label>
+              <select id="c-approval-levels">
+                <option value="1">1 層（倉庫主管直接核准）</option>
+                <option value="2" selected>2 層（主管核准 → 採購確認）</option>
+                <option value="3">3 層（主管 → 採購 → 財務）</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>低庫存通知</label>
+              <select id="c-notify">
+                <option value="true">啟用（低庫存時顯示警示）</option>
+                <option value="false">停用</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- 新增 BOM 彈窗 -->
+<div id="bom-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);z-index:1000;display:flex;align-items:center;justify-content:center;display:none">
+  <div class="glass-card" style="width:480px;max-width:90vw">
+    <h3 style="margin-bottom:20px;font-size:18px">新增 BOM 項目</h3>
+    <div class="form-grid">
+      <div class="form-group"><label>成品料號</label><input id="bom-prod-sku" placeholder="PROD-A001"></div>
+      <div class="form-group"><label>成品名稱</label><input id="bom-prod-name" placeholder="工業散熱風扇整機"></div>
+      <div class="form-group"><label>原材料料號</label><input id="bom-mat-sku" placeholder="SKU-8821"></div>
+      <div class="form-group"><label>原材料名稱</label><input id="bom-mat-name" placeholder="散熱風扇葉片"></div>
+      <div class="form-group"><label>每台用量</label><input id="bom-qty" type="number" value="1" min="0.01" step="0.01"></div>
+      <div class="form-group"><label>單位</label><input id="bom-unit" placeholder="個"></div>
+      <div class="form-group" style="grid-column:1/-1">
+        <label>類型</label>
+        <select id="bom-required"><option value="true">必用料</option><option value="false">選用料</option></select>
+      </div>
+    </div>
+    <div style="display:flex;gap:12px;margin-top:20px">
+      <button class="btn btn-primary" style="flex:1" onclick="submitBom()"><i class="ph ph-check"></i> 確認新增</button>
+      <button class="btn btn-outline" style="flex:1" onclick="closeBomModal()">取消</button>
+    </div>
+  </div>
+</div>
+
+<div class="save-banner" id="save-banner"><i class="ph ph-check-circle"></i> 設定已儲存！</div>
+
+<script>
+const API = 'http://localhost:8000';
+let companyData = {};
+let lines = [];
+
+// 只有 admin 可以進入公司設定
+initAuth('company', ['admin']);
+
+async function loadAll() {
+  try {
+    const res = await fetch(`${API}/api/company`);
+    companyData = await res.json();
+    document.getElementById('c-name').value = companyData.name || '';
+    document.getElementById('c-tax').value = companyData.tax_id || '';
+    document.getElementById('c-contact').value = companyData.contact_person || '';
+    document.getElementById('c-phone').value = companyData.contact_phone || '';
+    document.getElementById('c-address').value = companyData.address || '';
+    document.getElementById('c-industry').value = companyData.industry || '製造業';
+    document.getElementById('c-approval-levels').value = companyData.purchase_approval_levels || 2;
+    document.getElementById('c-notify').value = String(companyData.low_stock_notify ?? true);
+    lines = Array.isArray(companyData.production_lines) ? companyData.production_lines : [];
+    renderLines();
+  } catch(e) { console.error(e); }
+  loadBOM();
+}
+
+function renderLines() {
+  const el = document.getElementById('lines-tags');
+  el.innerHTML = lines.map((l,i) => `<div class="tag">${l}<span class="del" onclick="removeLine(${i})">✕</span></div>`).join('');
+}
+function addLine() {
+  const v = document.getElementById('new-line-input').value.trim();
+  if (!v || lines.includes(v)) return;
+  lines.push(v); renderLines();
+  document.getElementById('new-line-input').value = '';
+}
+function removeLine(i) { lines.splice(i,1); renderLines(); }
+
+async function loadBOM() {
+  const res = await fetch(`${API}/api/bom`);
+  const data = await res.json();
+  const tbody = document.getElementById('bom-tbody');
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text-muted)">尚無 BOM 資料，點選「新增」開始設定</td></tr>'; return; }
+  tbody.innerHTML = data.map(b => `
+    <tr>
+      <td style="font-family:monospace;color:var(--accent-secondary)">${b.product_sku}</td>
+      <td>${b.product_name}</td>
+      <td style="font-family:monospace;color:var(--text-secondary)">${b.material_sku}</td>
+      <td>${b.material_name}</td>
+      <td style="font-weight:600">${b.qty_per_unit}</td>
+      <td>${b.unit}</td>
+      <td><span class="${b.is_required?'badge-req':'badge-opt'}">${b.is_required?'必用料':'選用料'}</span></td>
+      <td><button class="btn btn-outline" style="padding:4px 10px;font-size:12px;color:var(--accent-danger);border-color:var(--accent-danger)" onclick="deleteBOM(${b.id})"><i class="ph ph-trash"></i></button></td>
+    </tr>`).join('');
+}
+
+function showAddBomModal() { document.getElementById('bom-modal').style.display='flex'; }
+function closeBomModal() { document.getElementById('bom-modal').style.display='none'; }
+
+async function submitBom() {
+  const payload = { product_sku: document.getElementById('bom-prod-sku').value, product_name: document.getElementById('bom-prod-name').value,
+    material_sku: document.getElementById('bom-mat-sku').value, material_name: document.getElementById('bom-mat-name').value,
+    qty_per_unit: parseFloat(document.getElementById('bom-qty').value), unit: document.getElementById('bom-unit').value,
+    is_required: document.getElementById('bom-required').value === 'true' };
+  if (!payload.product_sku || !payload.material_sku) { alert('請填入成品料號與原材料料號'); return; }
+  await fetch(`${API}/api/bom`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  closeBomModal(); loadBOM();
+}
+
+async function deleteBOM(id) {
+  if (!confirm('確定刪除此 BOM 項目？')) return;
+  await fetch(`${API}/api/bom/${id}`, { method:'DELETE' });
+  loadBOM();
+}
+
+async function saveAll() {
+  const payload = {
+    name: document.getElementById('c-name').value, tax_id: document.getElementById('c-tax').value,
+    contact_person: document.getElementById('c-contact').value, contact_phone: document.getElementById('c-phone').value,
+    address: document.getElementById('c-address').value, industry: document.getElementById('c-industry').value,
+    production_lines: lines, purchase_approval_levels: parseInt(document.getElementById('c-approval-levels').value),
+    low_stock_notify: document.getElementById('c-notify').value === 'true'
+  };
+  await fetch(`${API}/api/company`, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  const banner = document.getElementById('save-banner');
+  banner.style.display = 'block';
+  setTimeout(() => banner.style.display='none', 2500);
+}
+
+// Tabs
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+});
+
+loadAll();
+</script>
+</body>
+</html>

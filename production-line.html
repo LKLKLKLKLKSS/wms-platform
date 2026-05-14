@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PulseWMS | 產線看板</title>
+  <link rel="stylesheet" href="./styles/globals.css">
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <script src="./scripts/auth.js"></script>
+  <style>
+    .line-tabs { display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
+    .line-tab { padding: 10px 20px; border: 1px solid var(--border-color); background: transparent; color: var(--text-secondary);
+                border-radius: 30px; cursor: pointer; font-size: 14px; font-family: inherit; transition: all 0.2s; }
+    .line-tab.active { background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary)); color: white; border-color: transparent; box-shadow: 0 4px 12px rgba(59,130,246,0.3); }
+    .line-tab:hover:not(.active) { border-color: var(--accent-primary); color: var(--accent-primary); }
+    .wo-kanban { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+    .wo-card { background: rgba(25,34,52,0.7); border: 1px solid var(--border-color); border-radius: 12px; padding: 20px; transition: all 0.2s; }
+    .wo-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+    .wo-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+    .wo-card-id { font-family: monospace; font-size: 15px; color: var(--accent-secondary); font-weight: 700; }
+    .status-badge { padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+    .s-prep { background: rgba(245,158,11,0.15); color: var(--accent-warning); }
+    .s-wait { background: rgba(139,92,246,0.15); color: #a78bfa; }
+    .s-prod { background: rgba(59,130,246,0.15); color: var(--accent-primary); }
+    .s-done { background: rgba(16,185,129,0.15); color: var(--accent-success); }
+    .s-pending { background: rgba(107,114,128,0.2); color: #9ca3af; }
+    .pri-badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; margin-bottom: 10px; }
+    .pri-urgent { background: rgba(239,68,68,0.15); color: var(--accent-danger); }
+    .pri-high { background: rgba(245,158,11,0.15); color: var(--accent-warning); }
+    .pri-normal { background: rgba(107,114,128,0.15); color: var(--text-muted); }
+    .wo-info-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; color: var(--text-secondary); }
+    .wo-info-row strong { color: var(--text-primary); }
+    .progress-bar { background: rgba(255,255,255,0.08); border-radius: 6px; height: 10px; margin: 12px 0 6px; overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary)); border-radius: 6px; transition: width 0.5s ease; }
+    .progress-pct { text-align: right; font-size: 13px; font-weight: 600; color: var(--accent-primary); }
+    .action-row { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .report-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.65); backdrop-filter: blur(4px); z-index: 1000; display: none; align-items: center; justify-content: center; }
+    .report-modal.open { display: flex; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .form-group label { font-size: 13px; color: var(--text-secondary); }
+    .form-group input { padding: 10px 14px; background: rgba(0,0,0,0.25); border: 1px solid var(--border-color); border-radius: 8px; color: white; font-family: inherit; font-size: 14px; outline: none; }
+    .form-group input:focus { border-color: var(--accent-primary); }
+    .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .mini-stat { background: rgba(25,34,52,0.7); border: 1px solid var(--border-color); border-radius: 10px; padding: 16px; text-align: center; }
+    .mini-stat-val { font-size: 28px; font-weight: 700; font-family: 'Outfit', sans-serif; }
+    .mini-stat-label { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+    .empty-state { text-align:center;padding:60px 20px;color:var(--text-muted); }
+    .empty-state i { font-size:48px;margin-bottom:12px;display:block;opacity:.4; }
+  </style>
+</head>
+<body>
+<div class="app-container">
+  <aside class="sidebar">
+    <div class="logo"><div class="logo-icon"><i class="ph ph-scan"></i></div><div class="logo-text">PulseWMS</div></div>
+    <nav class="nav-menu" id="auth-nav"></nav>
+    <div class="user-profile" id="auth-profile"></div>
+  </aside>
+  <main class="main-content">
+    <header>
+      <h1 class="header-title"><i class="ph ph-monitor-play" style="color:var(--accent-primary)"></i> 產線生產看板</h1>
+      <div class="header-actions">
+        <button class="btn btn-outline" onclick="loadLines()"><i class="ph ph-arrows-clockwise"></i> 重新整理</button>
+      </div>
+    </header>
+    <div class="page-container">
+      <div class="stats-row" id="stats-row"></div>
+      <div class="line-tabs" id="line-tabs"></div>
+      <div id="kanban-area"></div>
+    </div>
+  </main>
+</div>
+
+<!-- 回報產量 Modal -->
+<div class="report-modal" id="report-modal">
+  <div class="glass-card animate-slide-up" style="width:380px;max-width:92vw">
+    <h3 style="margin-bottom:16px;font-size:18px"><i class="ph ph-clipboard-text" style="color:var(--accent-primary)"></i> 回報生產數量</h3>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px" id="report-subtitle"></p>
+    <div class="form-group"><label>本次完成數量</label><input id="report-qty" type="number" min="0" placeholder="輸入數量"></div>
+    <div style="display:flex;gap:12px;margin-top:8px">
+      <button class="btn btn-primary" style="flex:1" onclick="submitReport()"><i class="ph ph-check"></i> 確認回報</button>
+      <button class="btn btn-outline" style="flex:1" onclick="document.getElementById('report-modal').classList.remove('open')">取消</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:8000';
+let linesData = {}, currentLine = null, currentWoId = null;
+
+// 初始化：admin/manager/production 可看
+initAuth('production-line', ['admin','manager','production']);
+
+async function loadLines() {
+  const res = await fetch(`${API}/api/production-lines`);
+  linesData = await res.json();
+  renderTabs();
+  updateStats();
+  if (currentLine && linesData[currentLine]) renderKanban(currentLine);
+  else { const first = Object.keys(linesData)[0]; if (first) selectLine(first); }
+}
+
+function updateStats() {
+  const allWOs = Object.values(linesData).flat();
+  const total = allWOs.length;
+  const prod = allWOs.filter(w => w.status === '生產中').length;
+  const done = allWOs.filter(w => w.status === '完成').length;
+  const wait = allWOs.filter(w => w.status === '待確認收料').length;
+  document.getElementById('stats-row').innerHTML = `
+    <div class="mini-stat"><div class="mini-stat-val">${total}</div><div class="mini-stat-label">今日工單總數</div></div>
+    <div class="mini-stat"><div class="mini-stat-val" style="color:var(--accent-primary)">${prod}</div><div class="mini-stat-label">生產中</div></div>
+    <div class="mini-stat"><div class="mini-stat-val" style="color:#a78bfa">${wait}</div><div class="mini-stat-label">待確認收料</div></div>
+    <div class="mini-stat"><div class="mini-stat-val" style="color:var(--accent-success)">${done}</div><div class="mini-stat-label">已完成</div></div>`;
+}
+
+function renderTabs() {
+  const tabs = document.getElementById('line-tabs');
+  tabs.innerHTML = Object.keys(linesData).map(line =>
+    `<button class="line-tab ${line===currentLine?'active':''}" onclick="selectLine('${line}')">${line} <span style="font-size:11px;opacity:0.8">(${linesData[line].length})</span></button>`
+  ).join('');
+}
+
+function selectLine(line) {
+  currentLine = line;
+  renderTabs();
+  renderKanban(line);
+}
+
+function renderKanban(line) {
+  const wos = linesData[line] || [];
+  const area = document.getElementById('kanban-area');
+  if (!wos.length) {
+    area.innerHTML = `<div class="empty-state"><i class="ph ph-coffee"></i><p>此產線目前無排程工單</p></div>`;
+    return;
+  }
+  area.innerHTML = `<div class="wo-kanban">${wos.map(w => renderWOCard(w)).join('')}</div>`;
+}
+
+function renderWOCard(w) {
+  const pct = w.qty > 0 ? Math.round(w.completed_qty/w.qty*100) : 0;
+  const sc = {待備料:'s-pending',備料中:'s-prep',待確認收料:'s-wait',生產中:'s-prod',完成:'s-done'}[w.status] || 's-pending';
+  const priClass = w.priority==='緊急'?'pri-urgent':w.priority==='高'?'pri-high':'pri-normal';
+  const canReceive = w.status === '待確認收料';
+  const canReport = w.status === '生產中';
+  return `<div class="wo-card">
+    <div class="wo-card-header">
+      <div class="wo-card-id">${w.id}</div>
+      <span class="status-badge ${sc}">${w.status}</span>
+    </div>
+    <div><span class="pri-badge ${priClass}">${w.priority}</span></div>
+    <div class="wo-info-row"><span>成品</span><strong>${w.product_name}</strong></div>
+    <div class="wo-info-row"><span>客戶</span><strong style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${w.customer}</strong></div>
+    <div class="wo-info-row"><span>生產數量</span><strong>${w.qty} 台</strong></div>
+    <div class="wo-info-row"><span>交期</span><strong style="color:var(--accent-warning)">${w.due_date}</strong></div>
+    <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+    <div class="progress-pct">${pct}% 完成 (${w.completed_qty}/${w.qty})</div>
+    <div class="action-row">
+      ${canReceive ? `<button class="btn btn-primary" style="flex:1" onclick="confirmReceive('${w.id}')"><i class="ph ph-package-check"></i> 確認收料，開始生產</button>` : ''}
+      ${canReport ? `<button class="btn btn-outline" style="flex:1" onclick="openReport('${w.id}',${w.qty},'${w.product_name}')"><i class="ph ph-clipboard-text"></i> 回報產量</button>` : ''}
+      ${w.status === '完成' ? `<div style="color:var(--accent-success);font-weight:600;font-size:14px"><i class="ph ph-check-circle"></i> 生產完成！</div>` : ''}
+    </div>
+  </div>`;
+}
+
+async function confirmReceive(woId) {
+  await fetch(`${API}/api/work-orders/${woId}/receive`, { method:'PATCH' });
+  loadLines();
+}
+
+function openReport(woId, totalQty, name) {
+  currentWoId = woId;
+  document.getElementById('report-subtitle').textContent = `${name} — 目標數量: ${totalQty} 台`;
+  document.getElementById('report-qty').value = '';
+  document.getElementById('report-modal').classList.add('open');
+}
+
+async function submitReport() {
+  const qty = parseInt(document.getElementById('report-qty').value);
+  if (isNaN(qty) || qty < 0) { alert('請輸入有效數量'); return; }
+  await fetch(`${API}/api/work-orders/${currentWoId}/report`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({completed_qty: qty}) });
+  document.getElementById('report-modal').classList.remove('open');
+  loadLines();
+}
+
+loadLines();
+setInterval(loadLines, 30000); // 每30秒自動刷新
+</script>
+</body>
+</html>
