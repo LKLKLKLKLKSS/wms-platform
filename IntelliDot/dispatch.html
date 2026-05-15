@@ -87,10 +87,11 @@
 </div>
 
 <script>
-const API = 'http://localhost:8000';
+const API = window.location.origin;
 
 // 初始化：admin/manager/warehouse 可看，warehouse才能操作
 initAuth('dispatch', ['admin','manager','warehouse']);
+if (typeof mobileRedirectGuard === "function") mobileRedirectGuard();
 
 async function loadRequisitions() {
   const res = await fetch(`${API}/api/requisitions`);

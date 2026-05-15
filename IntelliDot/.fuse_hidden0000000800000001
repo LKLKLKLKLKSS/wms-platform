@@ -176,7 +176,7 @@
 <div class="save-banner" id="save-banner"><i class="ph ph-check-circle"></i> 設定已儲存！</div>
 
 <script>
-const API = 'http://localhost:8000';
+const API = window.location.origin;
 let companyData = {};
 let lines = [];
 

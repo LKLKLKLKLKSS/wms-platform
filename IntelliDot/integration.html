@@ -272,7 +272,12 @@
     </main>
   </div>
 
+  <script src="./scripts/auth.js"></script>
   <script>
+    // 系統對接頁僅 admin 可進
+    initAuth('integration', ['admin']);
+    if (typeof mobileRedirectGuard === "function") mobileRedirectGuard();
+
     function testConnection() {
       const btn = document.querySelector('.header-actions .btn');
       const icon = btn.querySelector('i');

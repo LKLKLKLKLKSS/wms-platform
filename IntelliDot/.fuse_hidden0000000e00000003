@@ -114,7 +114,7 @@
 </div>
 
 <script>
-const API = 'http://localhost:8000';
+const API = window.location.origin;
 let allWOs = [], currentWoId = null, filterStatus = 'all';
 
 // 初始化：admin/manager/production 可看此頁

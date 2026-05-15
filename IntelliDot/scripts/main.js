@@ -1,58 +1,139 @@
 // main.js - Mobile WMS Platform 主要前端邏輯處理
 
+// === API 基底位址：使用相對路徑以支援區網／手機連線 ===
+// FastAPI 後端與前端同源（後端 8000 port 同時提供 HTML 與 API）
+// 不寫死 127.0.0.1，這樣手機連進來時 API 會自動指向同一台伺服器
+const API_BASE = window.location.origin;
+
 document.addEventListener('DOMContentLoaded', () => {
-  // 產生熱區圖 (Heatmap) 的模擬數據與畫面
-  const heatmapContainer = document.getElementById('heatmap');
-  
-  if (heatmapContainer) {
-    const zones = ['A', 'B', 'C', 'D'];
-    const generateHeatmap = () => {
-      heatmapContainer.innerHTML = '';
-      
-      // 20 grids total
-      for (let i = 0; i < 20; i++) {
-        const cell = document.createElement('div');
-        cell.className = 'heatmap-cell';
-        
-        // 隨機產生 0 到 100 的使用強度 (模擬進出頻率)
-        const intensity = Math.floor(Math.random() * 100);
-        
-        // 根據強度決定背景顏色 (熱度高顯示紅色，中等顯示橘黃，低顯示藍色透明)
-        let bgColor;
-        if (intensity > 80) {
-          bgColor = `rgba(239, 68, 68, ${0.4 + (intensity / 200)})`; // High heat (Red)
-        } else if (intensity > 50) {
-          bgColor = `rgba(245, 158, 11, ${0.3 + (intensity / 300)})`; // Medium heat (Amber)
-        } else {
-          bgColor = `rgba(59, 130, 246, ${0.1 + (intensity / 500)})`; // Low heat (Blue/Transparent)
-        }
-        
-        cell.style.background = bgColor;
-        
-        // Name the zone e.g., A-1
-        const zoneChar = zones[i % 4];
-        const rowNum = Math.floor(i / 4) + 1;
-        cell.innerText = `${zoneChar}-${rowNum}`;
-        
-        // 加入滑鼠懸停時的提示文字 (Tooltip)
-        cell.title = `區塊 ${zoneChar}-${rowNum}\n活動頻率: ${intensity}%`;
-        
-        heatmapContainer.appendChild(cell);
+  // ================= 倉儲文字清單（取代原熱區圖） =================
+  const whTbody = document.getElementById('wh-tbody');
+  if (whTbody) {
+    let inventoryCache = [];
+    let sortKey = 'location';
+    let sortAsc = true;
+
+    const $ = (id) => document.getElementById(id);
+    const searchInput = $('wh-search');
+    const viewSel = $('wh-view-mode');
+    const statusSel = $('wh-status-filter');
+    const btnRefresh = $('btn-wh-refresh');
+
+    const statusOf = (item) => {
+      const t = item.warning_threshold || 0;
+      if (item.quantity <= t) return 'low';
+      if (item.quantity >= t * 3 && t > 0) return 'full';
+      return 'normal';
+    };
+    const statusLabel = { low: '低庫存', normal: '正常', full: '充足' };
+
+    const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g,
+      m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+    const renderRow = (item) => {
+      const st = statusOf(item);
+      return `<tr>
+        <td><span class="wh-loc">${escapeHtml(item.location)}</span></td>
+        <td style="font-family:'Outfit',monospace">${escapeHtml(item.part_no)}</td>
+        <td>${escapeHtml(item.name)}</td>
+        <td style="text-align:right" class="wh-qty">${item.quantity} <span style="color:var(--text-muted);font-weight:400;font-size:11px">${escapeHtml(item.unit||'')}</span></td>
+        <td><span class="wh-status ${st}">${statusLabel[st]}</span></td>
+      </tr>`;
+    };
+
+    const render = () => {
+      const q = (searchInput.value || '').trim().toLowerCase();
+      const view = viewSel.value;
+      const stFilter = statusSel.value;
+
+      let list = inventoryCache.filter(it => {
+        if (stFilter !== 'all' && statusOf(it) !== stFilter) return false;
+        if (!q) return true;
+        return (it.part_no + ' ' + it.name + ' ' + it.location).toLowerCase().includes(q);
+      });
+
+      // 排序
+      list.sort((a, b) => {
+        let va = a[sortKey], vb = b[sortKey];
+        if (sortKey === 'status') { va = statusOf(a); vb = statusOf(b); }
+        if (typeof va === 'number') return sortAsc ? va - vb : vb - va;
+        va = String(va || ''); vb = String(vb || '');
+        return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+      });
+
+      if (list.length === 0) {
+        whTbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text-muted)">沒有符合條件的品項</td></tr>';
+        return;
+      }
+
+      // 分組
+      let html = '';
+      if (view === 'flat') {
+        html = list.map(renderRow).join('');
+      } else {
+        const key = view === 'location' ? 'location' : 'part_no';
+        const groups = {};
+        list.forEach(it => {
+          const k = it[key];
+          (groups[k] = groups[k] || []).push(it);
+        });
+        const sortedKeys = Object.keys(groups).sort();
+        sortedKeys.forEach(k => {
+          const items = groups[k];
+          const totalQty = items.reduce((s, it) => s + it.quantity, 0);
+          const headerLabel = view === 'location'
+            ? `儲位 ${escapeHtml(k)}　・　${items.length} 項商品　・　共 ${totalQty} 件`
+            : `${escapeHtml(items[0].name)}（${escapeHtml(k)}）　・　${items.length} 個儲位　・　共 ${totalQty} 件`;
+          html += `<tr class="wh-group-header"><td colspan="5">${headerLabel}</td></tr>`;
+          html += items.map(renderRow).join('');
+        });
+      }
+      whTbody.innerHTML = html;
+    };
+
+    const updateSummary = () => {
+      const total = inventoryCache.length;
+      const low = inventoryCache.filter(it => statusOf(it) === 'low').length;
+      const qty = inventoryCache.reduce((s, it) => s + it.quantity, 0);
+      $('wh-stat-total').textContent = total;
+      $('wh-stat-low').textContent = low;
+      $('wh-stat-qty').textContent = qty.toLocaleString();
+      const t = new Date();
+      $('wh-stat-time').textContent = '更新於 ' + t.toLocaleTimeString();
+    };
+
+    const loadInventory = async () => {
+      try {
+        const resp = await fetch(API_BASE + '/api/inventory');
+        if (!resp.ok) throw new Error('API ' + resp.status);
+        inventoryCache = await resp.json();
+        updateSummary();
+        render();
+      } catch (e) {
+        whTbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:24px;color:#fca5a5">
+          無法連線至伺服器（${escapeHtml(e.message)}）。請確認後端是否啟動。
+        </td></tr>`;
       }
     };
 
-    generateHeatmap();
+    // 事件綁定
+    searchInput.addEventListener('input', render);
+    viewSel.addEventListener('change', render);
+    statusSel.addEventListener('change', render);
+    btnRefresh.addEventListener('click', loadInventory);
 
-    // 每 10 秒重新產生一次熱區數據，模擬即時更新的視覺效果
-    setInterval(() => {
-      // Small animation to show refresh
-      heatmapContainer.style.opacity = '0.5';
-      setTimeout(() => {
-        generateHeatmap();
-        heatmapContainer.style.opacity = '1';
-        heatmapContainer.style.transition = 'opacity 0.3s';
-      }, 300);
-    }, 10000);
+    document.querySelectorAll('#wh-table thead th[data-sort]').forEach(th => {
+      th.addEventListener('click', () => {
+        const k = th.dataset.sort;
+        if (sortKey === k) sortAsc = !sortAsc;
+        else { sortKey = k; sortAsc = true; }
+        render();
+      });
+    });
+
+    loadInventory();
+    // 每 30 秒自動刷新
+    setInterval(loadInventory, 30000);
   }
 
   // 模擬收到即時通知時的警報卡片動畫效果
@@ -71,7 +152,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 從後端 FastAPI (SQLite) 獲取真實的儀表板統計數據
   const fetchDashboardStats = async () => {
     try {
-      const resp = await fetch('http://127.0.0.1:8000/api/dashboard/stats');
+      const resp = await fetch(API_BASE + '/api/dashboard/stats');
       if (resp.ok) {
         const stats = await resp.json();
         
@@ -178,34 +259,32 @@ document.addEventListener('DOMContentLoaded', () => {
   async function loadEmployeeInventory() {
     const tbody = document.getElementById('employee-inventory-list');
     if (!tbody) return;
-    
+
     try {
       tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:12px;">資料載入中...</td></tr>';
-      const resp = await fetch('http://127.0.0.1:8000/api/inventory');
+      const resp = await fetch(API_BASE + '/api/inventory');
       if (resp.ok) {
         const data = await resp.json();
         tbody.innerHTML = '';
         if (data.length === 0) {
-           tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:12px;">目前無任何貨物資料。</td></tr>';
-           return;
+          tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:12px;">目前無任何貨物資料。</td></tr>';
+          return;
         }
-        
         data.forEach(item => {
           const tr = document.createElement('tr');
           tr.style.borderBottom = '1px solid rgba(255,255,255,0.05)';
-          tr.innerHTML = `
-            <td style="padding: 12px 8px; font-family: \'Outfit\', sans-serif;">${item.part_no}</td>
-            <td style="padding: 12px 8px;">${item.name}</td>
-            <td style="padding: 12px 8px;">
-               <span style="background: rgba(59, 130, 246, 0.2); color: var(--accent-primary); padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;">
-                 <i class="ph ph-map-pin"></i> ${item.location}
-               </span>
-            </td>
-          `;
+          tr.innerHTML =
+            '<td style="padding: 12px 8px; font-family: \'Outfit\', sans-serif;">' + item.part_no + '</td>' +
+            '<td style="padding: 12px 8px;">' + item.name + '</td>' +
+            '<td style="padding: 12px 8px;">' +
+              '<span style="background: rgba(59, 130, 246, 0.2); color: var(--accent-primary); padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;">' +
+                '<i class="ph ph-map-pin"></i> ' + item.location +
+              '</span>' +
+            '</td>';
           tbody.appendChild(tr);
         });
       }
-    } catch(e) {
+    } catch (e) {
       tbody.innerHTML = '<tr><td colspan="3" style="text-align:center; padding:12px; color: #ef4444;">無法連線至伺服器獲取資料。</td></tr>';
     }
   }
@@ -217,46 +296,44 @@ document.addEventListener('DOMContentLoaded', () => {
   const laserLine = document.getElementById('laser-line');
   const scannerTitle = document.getElementById('scanner-title');
   const scannerStatusText = document.getElementById('scanner-status-text');
-  
+
   let scanTimeout;
 
-  if(btnOpenScanner) {
+  if (btnOpenScanner) {
     btnOpenScanner.addEventListener('click', () => {
       scannerModal.classList.add('active');
       laserLine.style.display = 'block';
       scannerTitle.innerText = '掃描條碼中';
       scannerTitle.style.color = 'inherit';
       scannerStatusText.innerText = '請將鏡頭對準貨物條碼或 QR Code';
-      
+
       // 模擬 2 秒後掃描成功
       scanTimeout = setTimeout(async () => {
-        // 視覺回饋：停止雷射，變更標題為綠色成功
         laserLine.style.display = 'none';
         scannerTitle.innerText = '✅ 掃描成功！';
         scannerTitle.style.color = 'var(--accent-success)';
         scannerStatusText.innerText = '識別到料號: SKU-8821，正在同步資料...';
-        
-        // 呼叫後端 API 更新資料
+
         try {
-          const resp = await fetch('http://127.0.0.1:8000/api/inventory/scan', {
+          const resp = await fetch(API_BASE + '/api/inventory/scan', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ part_no: 'SKU-8821' })
           });
-          if(resp.ok) {
+          if (resp.ok) {
             setTimeout(() => {
               scannerModal.classList.remove('active');
-              loadEmployeeInventory(); // 重新載入列表，顯示新的庫存
-            }, 1000); // 讓使用者看 1 秒的成功畫面再關閉
+              loadEmployeeInventory();
+            }, 1000);
           }
-        } catch(e) {
+        } catch (e) {
           scannerStatusText.innerText = '❌ 同步失敗，請檢查網路連線。';
         }
       }, 2000);
     });
   }
 
-  if(btnCancelScanner) {
+  if (btnCancelScanner) {
     btnCancelScanner.addEventListener('click', () => {
       clearTimeout(scanTimeout);
       scannerModal.classList.remove('active');
@@ -267,21 +344,15 @@ document.addEventListener('DOMContentLoaded', () => {
   // ================= 多頁籤切換邏輯 =================
   const tabBtns = document.querySelectorAll('.emp-tab-btn');
   const tabContents = document.querySelectorAll('.emp-tab-content');
-  
+
   tabBtns.forEach(btn => {
     btn.addEventListener('click', () => {
-      // 移除所有按鈕的 active 狀態
       tabBtns.forEach(b => b.classList.remove('active'));
-      // 隱藏所有內容
       tabContents.forEach(c => c.classList.remove('active'));
-      
-      // 啟用當前按鈕與對應內容
       btn.classList.add('active');
       const targetId = btn.getAttribute('data-target');
       const targetContent = document.getElementById(targetId);
-      if(targetContent) {
-        targetContent.classList.add('active');
-      }
+      if (targetContent) targetContent.classList.add('active');
     });
   });
 

@@ -151,3 +151,63 @@ function _applyRoleVisibility(role) {
 function canDo(allowedRoles) {
   return allowedRoles.includes(getCurrentRole() || '');
 }
+
+// ============================================================
+//  裝置偵測與自動導向（手機 ↔ 桌面）
+// ============================================================
+
+// 判斷是否為手機（依 UA + 螢幕寬度雙重判斷）
+function isMobileDevice() {
+  const ua = navigator.userAgent || '';
+  const uaMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(ua);
+  const narrow = window.innerWidth <= 820;
+  return uaMobile || narrow;
+}
+
+// 桌面頁面呼叫此函式：若手機開啟，且角色為倉管 → 跳轉 mobile.html
+// 其他角色用手機開：顯示提示但仍可看（因為跑版警告）
+function mobileRedirectGuard() {
+  if (!isMobileDevice()) return;            // 不是手機 → 不處理
+  const auth = getAuth();
+  if (!auth) return;                         // 未登入 → 讓登入流程先走
+  const role = auth.role;
+  // 倉管 → 自動跳轉
+  if (role === 'warehouse') {
+    if (!location.pathname.endsWith('/mobile.html')) {
+      window.location.replace('mobile.html');
+    }
+    return;
+  }
+  // 其他角色用手機開 → 在頁面頂部顯示提示橫幅
+  if (!document.getElementById('mobile-warn-banner')) {
+    const banner = document.createElement('div');
+    banner.id = 'mobile-warn-banner';
+    banner.style.cssText =
+      'position:fixed;top:0;left:0;right:0;z-index:9999;' +
+      'background:#f59e0b;color:#1f2937;padding:10px 14px;' +
+      'font-size:13px;text-align:center;font-weight:600;' +
+      'box-shadow:0 2px 8px rgba(0,0,0,0.3);line-height:1.4';
+    banner.innerHTML =
+      '⚠️ 此頁面建議在電腦上瀏覽（畫面在手機上可能顯示不全）' +
+      '<button onclick="this.parentElement.remove()" ' +
+      'style="margin-left:12px;background:rgba(0,0,0,0.15);border:none;' +
+      'color:inherit;padding:3px 10px;border-radius:4px;font-weight:600;cursor:pointer">關閉</button>';
+    document.body.prepend(banner);
+  }
+}
+
+// mobile.html 呼叫此函式：若桌面開啟，給溫和提示（不強制跳轉，方便測試）
+function desktopOpenedMobileNotice() {
+  if (isMobileDevice()) return;
+  if (document.getElementById('desktop-on-mobile-banner')) return;
+  const banner = document.createElement('div');
+  banner.id = 'desktop-on-mobile-banner';
+  banner.style.cssText =
+    'position:fixed;top:0;left:0;right:0;z-index:9999;' +
+    'background:#3b82f6;color:white;padding:8px 14px;' +
+    'font-size:13px;text-align:center';
+  banner.innerHTML =
+    'ℹ️ 這是手機端介面，相機掃碼功能建議在手機上使用。' +
+    '<a href="index.html" style="color:white;text-decoration:underline;margin-left:8px">回桌面版</a>';
+  document.body.prepend(banner);
+}

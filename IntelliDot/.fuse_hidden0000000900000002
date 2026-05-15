@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PulseWMS | 倉庫配發作業</title>
+  <link rel="stylesheet" href="./styles/globals.css">
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <script src="./scripts/auth.js"></script>
+  <style>
+    .mr-card { background: rgba(25,34,52,0.7); border: 1px solid var(--border-color); border-radius: 12px; padding: 20px; margin-bottom: 16px; transition: all 0.2s; }
+    .mr-card:hover { border-color: rgba(59,130,246,0.3); transform: translateY(-1px); }
+    .mr-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+    .mr-id { font-family: monospace; font-size: 16px; color: var(--accent-secondary); font-weight: 700; }
+    .mr-info { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; font-size: 13px; color: var(--text-secondary); }
+    .mr-info span { display: flex; align-items: center; gap: 4px; }
+    .status-badge { padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 500; }
+    .s-wait { background: rgba(107,114,128,0.2); color: #9ca3af; }
+    .s-progress { background: rgba(245,158,11,0.15); color: var(--accent-warning); }
+    .s-done { background: rgba(16,185,129,0.15); color: var(--accent-success); }
+    .s-short { background: rgba(239,68,68,0.15); color: var(--accent-danger); }
+    .item-list { display: flex; flex-direction: column; gap: 8px; }
+    .item-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: rgba(0,0,0,0.2); border-radius: 8px; border: 1px solid transparent; transition: all 0.2s; }
+    .item-row.confirmed { border-color: rgba(16,185,129,0.3); background: rgba(16,185,129,0.06); }
+    .item-row.shortage { border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.05); }
+    .item-check { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--border-color); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; flex-shrink: 0; }
+    .item-check.checked { background: var(--accent-success); border-color: var(--accent-success); }
+    .item-detail { flex: 1; }
+    .item-name { font-size: 14px; font-weight: 500; }
+    .item-meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .item-qty { text-align: right; font-size: 13px; }
+    .progress-wrap { margin: 14px 0 16px; }
+    .progress-bar { background: rgba(255,255,255,0.08); border-radius: 4px; height: 8px; overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary)); border-radius: 4px; transition: width 0.4s ease; }
+    .progress-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+    .action-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-color); }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.65); backdrop-filter: blur(4px); z-index: 1000; display: none; align-items: center; justify-content: center; }
+    .modal-overlay.open { display: flex; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .form-group label { font-size: 13px; color: var(--text-secondary); }
+    .form-group input, .form-group select, .form-group textarea { padding: 10px 14px; background: rgba(0,0,0,0.25); border: 1px solid var(--border-color); border-radius: 8px; color: white; font-family: inherit; font-size: 14px; outline: none; }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--accent-primary); }
+    select option { background: #1a2235; }
+    .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+    .empty-state i { font-size: 48px; margin-bottom: 12px; display: block; opacity: 0.4; }
+  </style>
+</head>
+<body>
+<div class="app-container">
+  <aside class="sidebar">
+    <div class="logo"><div class="logo-icon"><i class="ph ph-scan"></i></div><div class="logo-text">PulseWMS</div></div>
+    <nav class="nav-menu" id="auth-nav"></nav>
+    <div class="user-profile" id="auth-profile"></div>
+  </aside>
+  <main class="main-content">
+    <header>
+      <h1 class="header-title"><i class="ph ph-truck" style="color:var(--accent-primary)"></i> 倉庫配發作業</h1>
+      <div class="header-actions">
+        <button class="btn btn-outline" onclick="loadRequisitions()"><i class="ph ph-arrows-clockwise"></i> 重新整理</button>
+      </div>
+    </header>
+    <div class="page-container">
+      <div id="mr-list"><div class="empty-state"><i class="ph ph-spinner"></i>載入領料單中...</div></div>
+    </div>
+  </main>
+</div>
+
+<!-- 缺料採購申請 Modal -->
+<div class="modal-overlay" id="pr-modal">
+  <div class="glass-card animate-slide-up" style="width:480px;max-width:92vw">
+    <h3 style="margin-bottom:8px;font-size:18px"><i class="ph ph-warning-circle" style="color:var(--accent-danger)"></i> 建立缺料採購申請</h3>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:20px">缺料申請送出後，將進入主管審核流程。</p>
+    <div class="form-group"><label>缺料物料</label><input id="pr-material" readonly style="opacity:0.8"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="form-group"><label>料號</label><input id="pr-sku" readonly style="opacity:0.8"></div>
+      <div class="form-group"><label>申請數量</label><input id="pr-qty" type="number" min="1"></div>
+    </div>
+    <div class="form-group"><label>建議供應商</label><input id="pr-supplier" placeholder="（可留空，由採購填入）"></div>
+    <div class="form-group"><label>申請原因說明 *</label><textarea id="pr-reason" placeholder="例如：生產工單 WO-2026-001 需求 20 個，庫存僅 14 個，缺口 6 個" style="min-height:80px"></textarea></div>
+    <div class="form-group"><label>申請人</label><input id="pr-requester" placeholder="申請人姓名"></div>
+    <input type="hidden" id="pr-work-order">
+    <div style="display:flex;gap:12px;margin-top:8px">
+      <button class="btn btn-primary" style="flex:1" onclick="submitPR()"><i class="ph ph-paper-plane-tilt"></i> 送出申請</button>
+      <button class="btn btn-outline" style="flex:1" onclick="closePrModal()">取消</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = window.location.origin;
+
+// 初始化：admin/manager/warehouse 可看，warehouse才能操作
+initAuth('dispatch', ['admin','manager','warehouse']);
+
+async function loadRequisitions() {
+  const res = await fetch(`${API}/api/requisitions`);
+  const data = await res.json();
+  const container = document.getElementById('mr-list');
+  if (!data.length) {
+    container.innerHTML = `<div class="empty-state"><i class="ph ph-clipboard-text"></i><p>目前無待配發的領料單</p><p style="font-size:13px;margin-top:8px">請至「生產工單」頁面建立工單並開立領料單</p></div>`;
+    return;
+  }
+  container.innerHTML = data.map(mr => renderMR(mr)).join('');
+}
+
+function renderMR(mr) {
+  const statusClass = {待配發:'s-wait',配發中:'s-progress',已完成:'s-done',有缺料:'s-short'}[mr.status] || 's-wait';
+  const pct = mr.total_items > 0 ? Math.round(mr.confirmed_items/mr.total_items*100) : 0;
+  const items = mr.items.map(it => {
+    const invEnough = it.qty_dispatched >= it.qty_required;
+    return `<div class="item-row ${it.is_confirmed?'confirmed':(!invEnough?'shortage':'')}" id="item-row-${it.id}">
+      <div class="item-check ${it.is_confirmed?'checked':''}" onclick="toggleItem('${mr.id}',${it.id})" title="${it.is_confirmed?'取消確認':'確認已揀料'}">
+        ${it.is_confirmed ? '<i class="ph ph-check" style="font-size:12px;color:white"></i>' : ''}
+      </div>
+      <div class="item-detail">
+        <div class="item-name">${it.material_name}</div>
+        <div class="item-meta"><i class="ph ph-map-pin"></i> 儲位: ${it.location} &nbsp;|&nbsp; 料號: ${it.material_sku}</div>
+      </div>
+      <div class="item-qty">
+        <div style="font-weight:600">${it.qty_required} 個</div>
+        <div style="font-size:11px;color:${it.is_confirmed?'var(--accent-success)':'var(--text-muted)'}">${it.is_confirmed?'✓ 已揀料':'待揀料'}</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const hasShortage = mr.items.some(it => it.qty_dispatched < it.qty_required && !it.is_confirmed);
+  const canDispatch = mr.status !== '已完成' && mr.confirmed_items > 0;
+
+  return `<div class="mr-card" id="mr-card-${mr.id}">
+    <div class="mr-header">
+      <div>
+        <div class="mr-id">${mr.id}</div>
+        <div style="font-size:14px;color:var(--text-secondary);margin-top:2px"><i class="ph ph-clipboard-text"></i> 工單: ${mr.work_order_id} — ${mr.work_order_name}</div>
+      </div>
+      <span class="status-badge ${statusClass}">${mr.status}</span>
+    </div>
+    <div class="mr-info">
+      <span><i class="ph ph-path"></i> 目標產線: <strong style="color:var(--accent-primary)">${mr.target_line}</strong></span>
+      <span><i class="ph ph-calendar-blank"></i> 建立: ${mr.created_at.split('T')[0]}</span>
+      ${mr.dispatched_by ? `<span><i class="ph ph-user"></i> 配發人: ${mr.dispatched_by}</span>` : ''}
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-bar"><div class="progress-fill" id="pf-${mr.id}" style="width:${pct}%"></div></div>
+      <div class="progress-label"><span>揀料進度</span><span id="pl-${mr.id}">${mr.confirmed_items}/${mr.total_items} 項已確認</span></div>
+    </div>
+    <div class="item-list">${items}</div>
+    <div class="action-row">
+      ${canDispatch ? `<button class="btn btn-primary" onclick="doDispatch('${mr.id}')"><i class="ph ph-truck"></i> 執行發料至 ${mr.target_line}</button>` : ''}
+      ${hasShortage ? `<button class="btn btn-outline" style="color:var(--accent-danger);border-color:var(--accent-danger)" onclick="openPrModal(${JSON.stringify(mr).replace(/"/g,'&quot;')})"><i class="ph ph-warning"></i> 申請缺料採購</button>` : ''}
+      ${mr.status === '已完成' ? `<div style="color:var(--accent-success);font-size:14px;font-weight:600"><i class="ph ph-check-circle"></i> 發料完成，庫存已扣減</div>` : ''}
+    </div>
+  </div>`;
+}
+
+async function toggleItem(mrId, itemId) {
+  const res = await fetch(`${API}/api/requisitions/${mrId}/items/${itemId}/confirm`, { method:'PATCH' });
+  loadRequisitions();
+}
+
+async function doDispatch(mrId) {
+  if (!confirm(`確認發料至產線？此操作將扣減庫存，無法復原。`)) return;
+  const auth = getAuth();
+  const dispatchedBy = auth ? auth.name : '倉庫人員';
+  await fetch(`${API}/api/requisitions/${mrId}/dispatch`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({dispatched_by: dispatchedBy}) });
+  loadRequisitions();
+}
+
+let prTargetMR = null;
+function openPrModal(mr) {
+  prTargetMR = mr;
+  const auth = getAuth();
+  document.getElementById('pr-requester').value = auth ? auth.name : '倉庫人員';
+  const shortage = mr.items.find(it => !it.is_confirmed);
+  if (shortage) {
+    document.getElementById('pr-sku').value = shortage.material_sku;
+    document.getElementById('pr-material').value = shortage.material_name;
+    document.getElementById('pr-qty').value = shortage.qty_required - shortage.qty_dispatched;
+    document.getElementById('pr-work-order').value = mr.work_order_id;
+    document.getElementById('pr-reason').value = `領料單 ${mr.id} 備料不足：${shortage.material_name}（${shortage.material_sku}）需求 ${shortage.qty_required} 個，庫存不足`;
+  }
+  document.getElementById('pr-modal').classList.add('open');
+}
+function closePrModal() { document.getElementById('pr-modal').classList.remove('open'); }
+
+async function submitPR() {
+  const payload = {
+    material_sku: document.getElementById('pr-sku').value,
+    material_name: document.getElementById('pr-material').value,
+    qty_needed: parseInt(document.getElementById('pr-qty').value),
+    supplier: document.getElementById('pr-supplier').value,
+    reason: document.getElementById('pr-reason').value,
+    requester: document.getElementById('pr-requester').value,
+    work_order_id: document.getElementById('pr-work-order').value,
+  };
+  if (!payload.reason) { alert('請填寫申請原因'); return; }
+  const res = await fetch(`${API}/api/purchase-requests`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  const data = await res.json();
+  alert(`✅ ${data.message}\n採購申請編號: ${data.id}\n請至「採購審核」頁面追蹤進度。`);
+  closePrModal();
+}
+
+loadRequisitions();
+</script>
+</body>
+</html>

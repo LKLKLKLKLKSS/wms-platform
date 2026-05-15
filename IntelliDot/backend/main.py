@@ -146,18 +146,45 @@ def get_dashboard_summary(db: Session = Depends(database.get_db)):
 
 @app.post("/api/inventory/scan", tags=["庫存管理"])
 def scan_item(payload: dict, db: Session = Depends(database.get_db)):
+    """掃描入庫：支援 quantity 參數（預設 1）、optional location"""
     part_no = payload.get("part_no")
     if not part_no: raise HTTPException(status_code=400, detail="Missing part_no")
+    try:
+        qty = int(payload.get("quantity", 1))
+    except (ValueError, TypeError):
+        qty = 1
+    if qty < 1: qty = 1
+    location = payload.get("location")  # optional
+
     item = db.query(models.Inventory).filter(models.Inventory.part_no == part_no).first()
     if item:
-        item.quantity += 1
-        db.add(models.ActivityLog(action="Edge 掃描入庫", details=f"料號: {part_no} +1"))
+        item.quantity += qty
+        if location:
+            item.location = location
+        db.add(models.ActivityLog(action="掃碼入庫", details=f"{part_no} +{qty} (新庫存:{item.quantity})"))
         db.commit()
-        return {"status": "success", "message": f"{item.name} 數量已更新"}
-    new_item = models.Inventory(part_no=part_no, name="新進貨物", quantity=1, location="Temp-1", warning_threshold=0)
+        return {"status": "success", "message": f"{item.name} +{qty} (現有 {item.quantity})", "quantity": item.quantity, "name": item.name, "location": item.location}
+    # 新條碼自動建檔
+    new_item = models.Inventory(part_no=part_no, name="新進貨物", quantity=qty,
+                                location=location or "Temp-1", warning_threshold=0, unit="個")
     db.add(new_item)
+    db.add(models.ActivityLog(action="新條碼建檔", details=f"{part_no} 初始量 {qty}"))
     db.commit()
-    return {"status": "created", "message": f"新條碼 {part_no} 自動建檔"}
+    return {"status": "created", "message": f"新條碼 {part_no} 建檔 (數量 {qty})", "quantity": qty, "name": "新進貨物", "location": new_item.location}
+
+@app.get("/api/activity-logs", tags=["庫存管理"])
+def get_activity_logs(scope: str = "today", action_filter: str = "", db: Session = Depends(database.get_db)):
+    """查活動紀錄：scope=today/week/all，action_filter 可篩選 action 關鍵字"""
+    q = db.query(models.ActivityLog).order_by(models.ActivityLog.timestamp.desc())
+    if scope != "all":
+        days = 7 if scope == "week" else 1
+        cutoff = datetime.datetime.utcnow() - datetime.timedelta(days=days)
+        q = q.filter(models.ActivityLog.timestamp >= cutoff)
+    if action_filter:
+        q = q.filter(models.ActivityLog.action.contains(action_filter))
+    logs = q.limit(100).all()
+    return [{"log_id": l.log_id, "action": l.action, "details": l.details,
+             "timestamp": l.timestamp.isoformat() if l.timestamp else None} for l in logs]
 
 @app.post("/api/webhook/upload-scans", tags=["系統對接"])
 def receive_offline_scans(payload: dict):

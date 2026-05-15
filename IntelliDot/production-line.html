@@ -84,11 +84,12 @@
 </div>
 
 <script>
-const API = 'http://localhost:8000';
+const API = window.location.origin;
 let linesData = {}, currentLine = null, currentWoId = null;
 
 // 初始化：admin/manager/production 可看
 initAuth('production-line', ['admin','manager','production']);
+if (typeof mobileRedirectGuard === "function") mobileRedirectGuard();
 
 async function loadLines() {
   const res = await fetch(`${API}/api/production-lines`);

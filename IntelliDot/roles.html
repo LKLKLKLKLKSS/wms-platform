@@ -240,11 +240,16 @@
     </main>
   </div>
 
+  <script src="./scripts/auth.js"></script>
   <script>
+    // 權限管理頁僅 admin 可進
+    initAuth('roles', ['admin']);
+    if (typeof mobileRedirectGuard === "function") mobileRedirectGuard();
+
     // 載入資料庫 API 數據
     document.addEventListener('DOMContentLoaded', async () => {
       try {
-        const response = await fetch('http://127.0.0.1:8000/api/users');
+        const response = await fetch(window.location.origin + '/api/users');
         if (response.ok) {
           const users = await response.json();
           renderUsers(users);
@@ -304,7 +309,7 @@
       
       try {
         // 發送真實的 API 請求修改資料庫
-        await fetch(`http://127.0.0.1:8000/api/users/${userId}/suspend?active=${isActive}`, {
+        await fetch(window.location.origin + `/api/users/${userId}/suspend?active=${isActive}`, {
           method: 'PATCH',
         });
         

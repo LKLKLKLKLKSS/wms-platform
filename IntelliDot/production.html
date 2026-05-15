@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PulseWMS | 生產工單管理</title>
+  <link rel="stylesheet" href="./styles/globals.css">
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <script src="./scripts/auth.js"></script>
+  <style>
+    .page-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .form-group label { font-size: 13px; color: var(--text-secondary); }
+    .form-group input, .form-group select, .form-group textarea {
+      padding: 10px 14px; background: rgba(0,0,0,0.25); border: 1px solid var(--border-color);
+      border-radius: 8px; color: white; font-family: inherit; font-size: 14px; outline: none; transition: border-color 0.2s;
+    }
+    .form-group input:focus, .form-group select:focus { border-color: var(--accent-primary); }
+    select option { background: #1a2235; }
+    .wo-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .wo-table th { padding: 10px 12px; text-align: left; color: var(--text-muted); font-weight: 500; border-bottom: 1px solid var(--border-color); }
+    .wo-table td { padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.04); vertical-align: middle; }
+    .wo-table tr:hover td { background: rgba(255,255,255,0.02); }
+    .status-badge { padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 500; }
+    .s-pending { background: rgba(107,114,128,0.2); color: #9ca3af; }
+    .s-prep { background: rgba(245,158,11,0.15); color: var(--accent-warning); }
+    .s-prod { background: rgba(59,130,246,0.15); color: var(--accent-primary); }
+    .s-wait { background: rgba(139,92,246,0.15); color: #a78bfa; }
+    .s-done { background: rgba(16,185,129,0.15); color: var(--accent-success); }
+    .pri-urgent { color: var(--accent-danger); font-weight: 700; }
+    .pri-high { color: var(--accent-warning); font-weight: 600; }
+    .pri-normal { color: var(--text-secondary); }
+    .progress-bar { background: rgba(255,255,255,0.08); border-radius: 4px; height: 6px; width: 80px; overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary)); border-radius: 4px; }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.65); backdrop-filter: blur(4px); z-index: 1000; display: none; align-items: center; justify-content: center; }
+    .modal-overlay.open { display: flex; }
+    .modal-box { width: 520px; max-width: 94vw; max-height: 90vh; overflow-y: auto; }
+    .bom-check-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 8px; margin-bottom: 8px; border: 1px solid; }
+    .bom-ok { background: rgba(16,185,129,0.08); border-color: rgba(16,185,129,0.2); }
+    .bom-shortage { background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.2); }
+    .filter-bar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+    .filter-btn { padding: 6px 14px; border-radius: 20px; border: 1px solid var(--border-color); background: transparent; color: var(--text-secondary); cursor: pointer; font-size: 13px; transition: all 0.2s; }
+    .filter-btn.active, .filter-btn:hover { background: rgba(59,130,246,0.15); border-color: var(--accent-primary); color: var(--accent-primary); }
+  </style>
+</head>
+<body>
+<div class="app-container">
+  <aside class="sidebar">
+    <div class="logo"><div class="logo-icon"><i class="ph ph-scan"></i></div><div class="logo-text">PulseWMS</div></div>
+    <nav class="nav-menu" id="auth-nav"></nav>
+    <div class="user-profile" id="auth-profile"></div>
+  </aside>
+  <main class="main-content">
+    <header>
+      <h1 class="header-title"><i class="ph ph-factory" style="color:var(--accent-primary)"></i> 生產工單管理</h1>
+      <div class="header-actions">
+        <button class="btn btn-primary" onclick="openCreateModal()" data-allow-roles="admin,manager"><i class="ph ph-plus"></i> 建立新工單</button>
+      </div>
+    </header>
+    <div class="page-container">
+      <div class="filter-bar">
+        <button class="filter-btn active" data-filter="all">全部</button>
+        <button class="filter-btn" data-filter="待備料">待備料</button>
+        <button class="filter-btn" data-filter="備料中">備料中</button>
+        <button class="filter-btn" data-filter="生產中">生產中</button>
+        <button class="filter-btn" data-filter="完成">完成</button>
+      </div>
+      <div class="glass-card animate-slide-up">
+        <div style="overflow-x:auto">
+          <table class="wo-table">
+            <thead><tr><th>工單編號</th><th>客戶</th><th>成品</th><th>數量</th><th>產線</th><th>交期</th><th>優先度</th><th>狀態</th><th>進度</th><th>操作</th></tr></thead>
+            <tbody id="wo-tbody"><tr><td colspan="10" style="text-align:center;padding:32px;color:var(--text-muted)">載入中...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- 建立工單 Modal -->
+<div class="modal-overlay" id="create-modal">
+  <div class="glass-card modal-box animate-slide-up">
+    <h3 style="margin-bottom:20px;font-size:18px"><i class="ph ph-plus-circle" style="color:var(--accent-primary)"></i> 建立生產工單</h3>
+    <div class="form-group"><label>客戶名稱 *</label><input id="wo-customer" placeholder="例如：台積電股份有限公司"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      <div class="form-group"><label>成品料號 *</label><input id="wo-sku" placeholder="PROD-F001"></div>
+      <div class="form-group"><label>成品名稱 *</label><input id="wo-product" placeholder="工業散熱風扇整機"></div>
+      <div class="form-group"><label>生產數量 *</label><input id="wo-qty" type="number" min="1" placeholder="20"></div>
+      <div class="form-group"><label>指定產線 *</label><select id="wo-line"><option value="">選擇產線...</option></select></div>
+      <div class="form-group"><label>交期 *</label><input id="wo-due" type="date" style="color-scheme:dark"></div>
+      <div class="form-group"><label>優先度</label>
+        <select id="wo-priority"><option value="緊急">🔴 緊急</option><option value="高">🟡 高</option><option value="一般" selected>⚪ 一般</option><option value="低">🟢 低</option></select>
+      </div>
+    </div>
+    <div class="form-group"><label>備註</label><textarea id="wo-note" placeholder="特殊需求或說明..."></textarea></div>
+    <div style="display:flex;gap:12px;margin-top:8px">
+      <button class="btn btn-primary" style="flex:1" onclick="submitWorkOrder()"><i class="ph ph-check"></i> 建立工單</button>
+      <button class="btn btn-outline" style="flex:1" onclick="closeCreateModal()">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- BOM 展料 Modal -->
+<div class="modal-overlay" id="bom-modal">
+  <div class="glass-card modal-box animate-slide-up">
+    <h3 style="margin-bottom:4px;font-size:18px"><i class="ph ph-tree-structure" style="color:var(--accent-warning)"></i> BOM 展料 & 庫存比對</h3>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:20px" id="bom-subtitle"></p>
+    <div id="bom-check-list"></div>
+    <div style="display:flex;gap:12px;margin-top:20px" id="bom-actions">
+      <button class="btn btn-primary" style="flex:1" id="btn-create-mr" onclick="createRequisition()"><i class="ph ph-clipboard-text"></i> 開立領料單</button>
+      <button class="btn btn-outline" style="flex:1" onclick="closeBomModal()">關閉</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = window.location.origin;
+let allWOs = [], currentWoId = null, filterStatus = 'all';
+
+// 初始化：admin/manager/production 可看此頁
+initAuth('production', ['admin','manager','production']);
+if (typeof mobileRedirectGuard === "function") mobileRedirectGuard();
+
+async function loadWOs() {
+  const res = await fetch(`${API}/api/work-orders`);
+  allWOs = await res.json();
+  renderWOs();
+}
+
+function renderWOs() {
+  const role = getCurrentRole();
+  const tbody = document.getElementById('wo-tbody');
+  const data = filterStatus === 'all' ? allWOs : allWOs.filter(w => w.status === filterStatus);
+  if (!data.length) { tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:32px;color:var(--text-muted)">目前無工單</td></tr>'; return; }
+  tbody.innerHTML = data.map(w => {
+    const pct = w.qty > 0 ? Math.round(w.completed_qty/w.qty*100) : 0;
+    const priClass = w.priority === '緊急' ? 'pri-urgent' : w.priority === '高' ? 'pri-high' : 'pri-normal';
+    const statusClass = {待備料:'s-pending',備料中:'s-prep',生產中:'s-prod',待確認收料:'s-wait',完成:'s-done'}[w.status] || 's-pending';
+    const canMR = ['待備料'].includes(w.status) && canDo(['admin','manager']);
+    return `<tr>
+      <td style="font-family:monospace;font-size:13px;color:var(--accent-secondary)">${w.id}</td>
+      <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${w.customer}</td>
+      <td>${w.product_name}</td>
+      <td style="font-weight:600">${w.qty}</td>
+      <td><span style="background:rgba(59,130,246,0.1);color:var(--accent-primary);padding:2px 8px;border-radius:12px;font-size:12px">${w.line}</span></td>
+      <td style="font-size:13px">${w.due_date}</td>
+      <td class="${priClass}">${w.priority}</td>
+      <td><span class="status-badge ${statusClass}">${w.status}</span></td>
+      <td><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div><div style="font-size:11px;color:var(--text-muted);margin-top:2px">${w.completed_qty}/${w.qty}</div></td>
+      <td style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn btn-outline" style="padding:4px 8px;font-size:12px" onclick="openBomCheck('${w.id}')"><i class="ph ph-tree-structure"></i> 展料</button>
+        ${canMR ? `<button class="btn btn-primary" style="padding:4px 8px;font-size:12px" onclick="quickMR('${w.id}')"><i class="ph ph-clipboard-text"></i> 開領料單</button>` : ''}
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+async function openBomCheck(woId) {
+  currentWoId = woId;
+  const res = await fetch(`${API}/api/work-orders/${woId}/bom-check`);
+  const data = await res.json();
+  document.getElementById('bom-subtitle').textContent = `${data.product_name} × ${data.qty} 台`;
+  const list = document.getElementById('bom-check-list');
+  if (!data.items.length) { list.innerHTML = '<p style="text-align:center;color:var(--text-muted)">此成品尚未設定 BOM</p>'; return; }
+  list.innerHTML = data.items.map(item => `
+    <div class="bom-check-row ${item.sufficient ? 'bom-ok' : 'bom-shortage'}">
+      <div>
+        <div style="font-weight:600;font-size:14px">${item.material_name}</div>
+        <div style="font-size:12px;color:var(--text-muted)">${item.material_sku} | 儲位: ${item.location}</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:13px">需求: <strong>${item.qty_needed} ${item.unit}</strong></div>
+        <div style="font-size:12px;color:${item.sufficient?'var(--accent-success)':'var(--accent-danger)'}">
+          庫存: ${item.qty_in_stock} ${item.sufficient ? '✓ 充足' : `⚠ 缺 ${item.shortage}`}
+        </div>
+      </div>
+    </div>`).join('');
+  // 只有 admin/manager 可開領料單
+  document.getElementById('btn-create-mr').style.display = canDo(['admin','manager']) ? '' : 'none';
+  document.getElementById('bom-modal').classList.add('open');
+}
+
+function closeBomModal() { document.getElementById('bom-modal').classList.remove('open'); }
+
+async function createRequisition() {
+  if (!currentWoId) return;
+  const res = await fetch(`${API}/api/work-orders/${currentWoId}/create-requisition`, { method:'POST' });
+  const data = await res.json();
+  alert(`✅ ${data.message}\n領料單編號: ${data.requisition_id}`);
+  closeBomModal(); loadWOs();
+}
+
+async function quickMR(woId) {
+  const res = await fetch(`${API}/api/work-orders/${woId}/create-requisition`, { method:'POST' });
+  const data = await res.json();
+  alert(`✅ ${data.message}\n編號: ${data.requisition_id}`);
+  loadWOs();
+}
+
+async function openCreateModal() {
+  const res = await fetch(`${API}/api/company`);
+  const co = await res.json();
+  const sel = document.getElementById('wo-line');
+  const lines = Array.isArray(co.production_lines) ? co.production_lines : ['產線A','產線B','產線C'];
+  sel.innerHTML = '<option value="">選擇產線...</option>' + lines.map(l => `<option value="${l}">${l}</option>`).join('');
+  document.getElementById('create-modal').classList.add('open');
+  document.getElementById('wo-due').valueAsDate = new Date(Date.now() + 14*86400000);
+}
+function closeCreateModal() { document.getElementById('create-modal').classList.remove('open'); }
+
+async function submitWorkOrder() {
+  const payload = {
+    customer: document.getElementById('wo-customer').value,
+    product_sku: document.getElementById('wo-sku').value,
+    product_name: document.getElementById('wo-product').value,
+    qty: parseInt(document.getElementById('wo-qty').value),
+    line: document.getElementById('wo-line').value,
+    due_date: document.getElementById('wo-due').value,
+    priority: document.getElementById('wo-priority').value,
+    note: document.getElementById('wo-note').value,
+  };
+  if (!payload.customer || !payload.product_sku || !payload.qty || !payload.line) { alert('請填寫所有必填欄位'); return; }
+  await fetch(`${API}/api/work-orders`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  closeCreateModal(); loadWOs();
+}
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    filterStatus = btn.dataset.filter;
+    renderWOs();
+  });
+});
+
+loadWOs();
+</script>
+</body>
+</html>

@@ -108,11 +108,12 @@
 </div>
 
 <script>
-const API = 'http://localhost:8000';
+const API = window.location.origin;
 let allPRs = [], currentPrId = null, filterStatus = 'all';
 
 // 初始化：admin/manager/warehouse/procurement 可看
 initAuth('purchase', ['admin','manager','warehouse','procurement']);
+if (typeof mobileRedirectGuard === "function") mobileRedirectGuard();
 
 async function loadPRs() {
   const res = await fetch(`${API}/api/purchase-requests`);

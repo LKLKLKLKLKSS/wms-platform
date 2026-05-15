@@ -69,36 +69,109 @@
       gap: 24px;
     }
 
-    /* 熱區圖 (Heatmap) 模擬樣式設定 */
-    /* 定義熱區容器為 5x4 的網格 */
-    .heatmap-container {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      grid-template-rows: repeat(4, 1fr);
-      gap: 8px;
-      height: 300px;
-      margin-top: 16px;
-    }
-
-    .heatmap-cell {
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255,255,255,0.05);
-      position: relative;
-      cursor: pointer;
-      transition: all 0.3s ease;
+    /* 倉儲文字檢視 (Warehouse Text View) 樣式 */
+    .wh-toolbar {
       display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 12px 0 8px 0;
       align-items: center;
-      justify-content: center;
-      font-size: 12px;
-      color: var(--text-muted);
-      font-weight: 600;
     }
-    
-    .heatmap-cell:hover {
-      transform: scale(1.05);
-      z-index: 2;
-      border-color: rgba(255,255,255,0.2);
+    .wh-toolbar input[type=text] {
+      flex: 1;
+      min-width: 160px;
+      padding: 8px 12px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 6px;
+      color: white;
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+    }
+    .wh-toolbar input[type=text]:focus { border-color: var(--accent-primary); }
+    .wh-toolbar select {
+      padding: 8px 12px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 6px;
+      color: white;
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+    }
+    .wh-summary {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+    .wh-summary b { color: white; font-family: 'Outfit', sans-serif; }
+    .wh-table-wrap {
+      max-height: 360px;
+      overflow-y: auto;
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 8px;
+    }
+    table.wh-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    table.wh-table thead th {
+      position: sticky;
+      top: 0;
+      background: rgba(20,20,30,0.95);
+      backdrop-filter: blur(4px);
+      color: var(--text-muted);
+      text-align: left;
+      padding: 10px 12px;
+      font-weight: 600;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      user-select: none;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    table.wh-table tbody td {
+      padding: 9px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    table.wh-table tbody tr:hover {
+      background: rgba(255,255,255,0.03);
+    }
+    .wh-loc {
+      font-family: 'Outfit', monospace;
+      font-weight: 700;
+      color: var(--accent-primary);
+      background: rgba(59,130,246,0.12);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+    .wh-qty {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .wh-status {
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-block;
+    }
+    .wh-status.low { background: rgba(239,68,68,0.18); color:#fca5a5; border:1px solid rgba(239,68,68,0.4); }
+    .wh-status.normal { background: rgba(59,130,246,0.15); color:#93c5fd; }
+    .wh-status.full { background: rgba(16,185,129,0.15); color:#6ee7b7; }
+    .wh-group-header td {
+      background: rgba(59,130,246,0.08);
+      font-weight: 700;
+      color: var(--accent-primary);
+      padding: 6px 12px !important;
+      font-size: 12px;
+      letter-spacing: 0.5px;
     }
 
     /* 即時活動列表樣式 (Activity List) */
@@ -389,22 +462,58 @@
 
         <!-- 儀表板主要圖表區域：包含熱區圖與即時動態 -->
         <div class="main-grid">
-          <!-- 熱區圖卡片 (Heatmap Card)：顯示倉庫各區的進出頻率 -->
+          <!-- 倉儲清單卡片 (Warehouse Text View)：以文字直接呈現儲位、商品、數量 -->
           <div class="glass-card animate-slide-up delay-200">
             <div class="card-header">
               <h2 class="card-title">
-                <i class="ph ph-fire text-warning"></i>
-                倉庫揀貨熱區分析 (Heatmap)
+                <i class="ph ph-package text-primary"></i>
+                倉儲清單（依儲位 / 依商品）
               </h2>
-              <button class="btn btn-outline" style="padding: 6px 12px; font-size: 12px;">
-                <i class="ph ph-download-simple"></i> 匯出報表
+              <button class="btn btn-outline" id="btn-wh-refresh" style="padding: 6px 12px; font-size: 12px;">
+                <i class="ph ph-arrows-clockwise"></i> 重新整理
               </button>
             </div>
-            <p style="font-size: 14px; color: var(--text-secondary); margin-bottom: 8px;">
-              根據員工手機 App 定位與掃描頻率，自動產生的高耗區域。深紅色代表進出最頻繁的區域。
+            <p style="font-size: 13px; color: var(--text-secondary); margin: 0 0 4px 0;">
+              直接以文字檢視所有儲位、商品與即時數量，可搜尋、可排序、可切換檢視方式。
             </p>
-            <div class="heatmap-container" id="heatmap">
-              <!-- JS 會動態產生熱區 Cell -->
+
+            <div class="wh-toolbar">
+              <input type="text" id="wh-search" placeholder="搜尋料號、商品名稱或儲位…">
+              <select id="wh-view-mode" title="檢視方式">
+                <option value="location">依儲位分組</option>
+                <option value="item">依商品分組</option>
+                <option value="flat">純列表（不分組）</option>
+              </select>
+              <select id="wh-status-filter" title="狀態篩選">
+                <option value="all">全部狀態</option>
+                <option value="low">低庫存</option>
+                <option value="normal">正常</option>
+                <option value="full">充足</option>
+              </select>
+            </div>
+
+            <div class="wh-summary" id="wh-summary">
+              <span>總品項：<b id="wh-stat-total">—</b></span>
+              <span>低庫存：<b id="wh-stat-low" style="color:#fca5a5">—</b></span>
+              <span>總數量：<b id="wh-stat-qty">—</b></span>
+              <span style="margin-left:auto;color:var(--text-muted)" id="wh-stat-time"></span>
+            </div>
+
+            <div class="wh-table-wrap">
+              <table class="wh-table" id="wh-table">
+                <thead>
+                  <tr>
+                    <th data-sort="location">儲位 ↕</th>
+                    <th data-sort="part_no">料號 ↕</th>
+                    <th data-sort="name">商品名稱 ↕</th>
+                    <th data-sort="quantity" style="text-align:right">數量 ↕</th>
+                    <th data-sort="status">狀態</th>
+                  </tr>
+                </thead>
+                <tbody id="wh-tbody">
+                  <tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text-muted)">載入中…</td></tr>
+                </tbody>
+              </table>
             </div>
           </div>
 
@@ -687,6 +796,7 @@
   <script>
     // 初始化 auth（儀表板所有角色均可看）
     initAuth('dashboard', null);
+    if (typeof mobileRedirectGuard === "function") mobileRedirectGuard();
 
     // 若未登入則顯示登入彈窗
     if (!getAuth()) {
